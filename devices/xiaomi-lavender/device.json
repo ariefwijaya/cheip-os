@@ -1,0 +1,29 @@
+{
+  "name": "Xiaomi Redmi Note 7",
+  "codename": "xiaomi-lavender",
+  "arch": "aarch64",
+  "chip": "Snapdragon 660 (SDM660)",
+  "ram": "4 GB",
+  "pmos_device": "xiaomi-lavender",
+  "status": "port",
+  "maintainer": "ariefwijaya",
+  "works": [],
+  "missing": [
+    "display",
+    "touch",
+    "gpu",
+    "usb",
+    "battery",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "modem",
+    "calls",
+    "sms",
+    "sensors",
+    "camera",
+    "suspend"
+  ],
+  "install": "fastboot",
+  "notes": "SDM660 (Snapdragon 660), 4 GB RAM, Adreno 512, 1080x2340 LCD (Tianma, Shenchao, or BOE panel variants), eMMC + microSD. Uses upstream postmarketOS mainline kernel (linux-postmarketos-qcom-sdm660) and device-xiaomi-lavender without custom kernel patches in this initial bring-up. Global M1901F7G test unit has NVTCapacitiveTouchScreen (Novatek NT36672A -> tianma or shenchao). See README.md."
+}
