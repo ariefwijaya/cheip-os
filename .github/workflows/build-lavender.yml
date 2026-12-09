@@ -100,15 +100,16 @@ jobs:
           pmbootstrap config ui cheip
       - name: Build Cheip OS packages
         run: |
-          pmbootstrap -y build --arch aarch64 cheip-shell || { tail -n 120 "$WORK/log.txt"; exit 1; }
-          pmbootstrap -y build postmarketos-ui-cheip cheip-device-xiaomi-lavender || { tail -n 120 "$WORK/log.txt"; exit 1; }
+          pmbootstrap -y build --arch aarch64 cheip-shell postmarketos-ui-cheip cheip-device-xiaomi-lavender || { tail -n 120 "$WORK/log.txt"; exit 1; }
       - name: Build and export images (Tianma and Shenchao)
         run: |
           mkdir -p out-tianma out-shenchao release-out
           pmbootstrap -y install --zap --password 147147 || { tail -n 120 "$WORK/log.txt"; exit 1; }
           pmbootstrap export out-tianma
           ls -la out-tianma
-          cp -L out-tianma/boot.img release-out/boot-tianma.img
+          for f in out-tianma/boot*.img; do
+            [ -e "$f" ] && cp -L "$f" release-out/boot-tianma.img && break
+          done
           for f in out-tianma/xiaomi-lavender*.img out-tianma/vbmeta*.img; do
             [ -e "$f" ] && cp -L "$f" release-out/
           done
@@ -116,7 +117,10 @@ jobs:
           pmbootstrap -y install --zap --password 147147 || { tail -n 120 "$WORK/log.txt"; exit 1; }
           pmbootstrap export out-shenchao
           ls -la out-shenchao
-          cp -L out-shenchao/boot.img release-out/boot-shenchao.img
+          for f in out-shenchao/boot*.img; do
+            [ -e "$f" ] && cp -L "$f" release-out/boot-shenchao.img && break
+          done
+          test -s release-out/boot-tianma.img && test -s release-out/boot-shenchao.img
           ls -lh release-out
       - uses: actions/upload-artifact@v4
         with:
