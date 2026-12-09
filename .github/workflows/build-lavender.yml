@@ -1,0 +1,126 @@
+name: Build Xiaomi Redmi Note 7 (xiaomi-lavender)
+
+on:
+  push:
+    branches: [build/xiaomi-lavender]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shell-aarch64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CHEIP_ARCH: aarch64
+      CHEIP_FEATURES: device
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: |
+          VER="$(tr -d ' \n' < RELEASE)"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+      - name: Alpine edge aarch64 sysroot
+        run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            shell
+            apps/calc
+          shared-key: aarch64-lavender
+      - name: Build
+        run: sh scripts/cross-shell.sh sysroot cheip-shell-aarch64 strip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shell-aarch64
+          path: cheip-shell-aarch64
+
+  image-lavender:
+    needs: shell-aarch64
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: shell-aarch64
+          path: prebuilt/
+      - name: Version and local commit
+        run: |
+          VER="$(tr -d ' \n' < RELEASE)"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+          sed -i "s/^pkgver=.*/pkgver=$VER/" packaging/cheip-shell/APKBUILD packaging/postmarketos-ui-cheip/APKBUILD
+          (cd shell && cargo metadata --format-version 1 > /dev/null)
+          chmod 755 prebuilt/cheip-shell-aarch64
+          git add -f prebuilt/cheip-shell-aarch64
+          git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "lavender build $VER"
+      - name: Install pmbootstrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git openssl python3 kpartx
+          git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          sudo modprobe loop || true
+          yes "" | pmbootstrap init || true
+          pmbootstrap config systemd never
+          pmbootstrap config device xiaomi-lavender
+          pmbootstrap config kernel tianma
+          pmbootstrap config user cheip
+          pmbootstrap config hostname cheip-lavender
+          pmbootstrap config extra_packages cheip-device-xiaomi-lavender
+          echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
+          echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+      - name: Throwaway signing key
+        run: |
+          mkdir -p "$WORK/config_abuild" "$WORK/config_apk_keys"
+          openssl genrsa -out /tmp/tmp.rsa 2048
+          openssl rsa -in /tmp/tmp.rsa -pubout -out keys/cheip-os.rsa.pub
+          cp /tmp/tmp.rsa "$WORK/config_abuild/cheip-os.rsa"
+          cp keys/cheip-os.rsa.pub "$WORK/config_abuild/cheip-os.rsa.pub"
+          cp keys/cheip-os.rsa.pub "$WORK/config_apk_keys/cheip-os.rsa.pub"
+          echo 'PACKAGER_PRIVKEY="/home/pmos/.abuild/cheip-os.rsa"' > "$WORK/config_abuild/abuild.conf"
+          chmod 600 "$WORK/config_abuild/cheip-os.rsa"
+          sudo chown -R 12345:12345 "$WORK/config_abuild"
+      - name: Prepare Cheip OS packages
+        run: |
+          mkdir -p "$APORTS/cheip"
+          cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip "$APORTS/cheip/"
+          cp -r devices/xiaomi-lavender/pkg "$APORTS/cheip/cheip-device-xiaomi-lavender"
+          git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" HEAD
+          cp keys/cheip-os.rsa.pub "$APORTS/cheip/postmarketos-ui-cheip/"
+          pmbootstrap checksum cheip-shell postmarketos-ui-cheip cheip-device-xiaomi-lavender
+          pmbootstrap config ui cheip
+      - name: Build Cheip OS packages
+        run: |
+          pmbootstrap -y build --arch aarch64 cheip-shell || { tail -n 120 "$WORK/log.txt"; exit 1; }
+          pmbootstrap -y build postmarketos-ui-cheip cheip-device-xiaomi-lavender || { tail -n 120 "$WORK/log.txt"; exit 1; }
+      - name: Build and export images (Tianma and Shenchao)
+        run: |
+          mkdir -p out-tianma out-shenchao release-out
+          pmbootstrap -y install --zap --password 147147 || { tail -n 120 "$WORK/log.txt"; exit 1; }
+          pmbootstrap export out-tianma
+          ls -la out-tianma
+          cp -L out-tianma/boot.img release-out/boot-tianma.img
+          cp -L out-tianma/xiaomi-lavender.img release-out/xiaomi-lavender.img
+          for f in out-tianma/vbmeta*.img; do
+            [ -e "$f" ] && cp -L "$f" release-out/
+          done
+          pmbootstrap config kernel shenchao
+          pmbootstrap -y install --zap --password 147147 || { tail -n 120 "$WORK/log.txt"; exit 1; }
+          pmbootstrap export out-shenchao
+          ls -la out-shenchao
+          cp -L out-shenchao/boot.img release-out/boot-shenchao.img
+          ls -lh release-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cheip-xiaomi-lavender
+          path: release-out/
+          retention-days: 14
