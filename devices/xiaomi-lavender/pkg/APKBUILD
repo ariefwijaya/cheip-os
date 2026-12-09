@@ -1,0 +1,20 @@
+# Maintainer: ariefwijaya <ariefwijaya@users.noreply.github.com>
+pkgname=cheip-device-xiaomi-lavender
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="Cheip OS on the Xiaomi Redmi Note 7: screen backend, user config, backlight permissions"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+depends="cheip-shell postmarketos-ui-cheip alsa-ucm-conf alsa-utils"
+install="$pkgname.post-install $pkgname.post-upgrade"
+source="shell.env cheip-shell.confd 91-cheip-lavender.rules"
+options="!check"
+
+package() {
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	install -Dm644 "$srcdir"/cheip-shell.confd "$pkgdir"/etc/conf.d/cheip-shell
+	install -Dm644 "$srcdir"/91-cheip-lavender.rules "$pkgdir"/usr/lib/udev/rules.d/91-cheip-lavender.rules
+}
+
+sha512sums="SKIP"
