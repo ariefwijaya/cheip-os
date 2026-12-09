@@ -70,7 +70,7 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           sudo modprobe loop || true
           yes "" | pmbootstrap init || true
-          pmbootstrap config systemd never
+          pmbootstrap config service_manager openrc
           pmbootstrap config device xiaomi-lavender
           pmbootstrap config kernel tianma
           pmbootstrap config user cheip
@@ -109,8 +109,7 @@ jobs:
           pmbootstrap export out-tianma
           ls -la out-tianma
           cp -L out-tianma/boot.img release-out/boot-tianma.img
-          cp -L out-tianma/xiaomi-lavender.img release-out/xiaomi-lavender.img
-          for f in out-tianma/vbmeta*.img; do
+          for f in out-tianma/xiaomi-lavender*.img out-tianma/vbmeta*.img; do
             [ -e "$f" ] && cp -L "$f" release-out/
           done
           pmbootstrap config kernel shenchao
