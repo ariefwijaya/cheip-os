@@ -1,7 +1,7 @@
 #!/bin/sh
 # Ensure OpenRC services are enabled even when postmarketos-ui-cheip ran
 # before openrc was installed, and remove Lumia-only cheip-firmware.
-for s in dbus polkit networkmanager modemmanager bluetooth bluealsa iio-sensor-proxy lavender-rtc lavender-jack cheip-bootcheck cheip-usb cheip-shell; do
+for s in dbus polkit networkmanager modemmanager bluetooth bluealsa iio-sensor-proxy lavender-rtc lavender-jack lavender-modem msm-modem-uim-selection cheip-bootcheck cheip-usb cheip-shell; do
 	[ -x "/etc/init.d/$s" ] && rc-update add "$s" default >/dev/null 2>&1 || true
 done
 rc-update del cheip-firmware default >/dev/null 2>&1 || true
