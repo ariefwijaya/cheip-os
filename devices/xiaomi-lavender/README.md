@@ -13,14 +13,14 @@ Status: `port` — boots into Cheip OS (`linux-postmarketos-qcom-sdm660` `7.2.15
 | **Display & GPU** | Working | `1080×2340` @ 60 Hz, Adreno 512 DRM/KMS (`linuxkms-skia-opengl` with `linuxkms-femtovg` fallback, `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, GPU floor 370 MHz via `60-lavender-gpu.rules`); onboarding + Home Screen verified |
 | **Touchscreen** | Working | `nt36672a-ts` (`/dev/input/event3`) delivering live `libinput` events to `cheip-shell` |
 | **USB Networking / SSH** | Working | Cheip OS composite gadget (`172.16.42.1`), `sshd` + `http://172.16.42.1/log.txt` |
-| **Storage & Swap** | Working | 50.4 GB ext4 rootfs on `userdata` + 2 GB `zram0` (lz4) |
+| **Storage & Swap** | Working | 48.8G (`df -h`) ext4 rootfs on `userdata` + 2 GB `zram0` (lz4) |
 | **Battery & Charging** | Working | `qcom-battery` + `pm660-charger` reporting level, voltage, current, and USB online state |
 | **Wi-Fi (`wlan0`)** | Working | `ath10k_snoc` (`wcn3990`) active, scanning WPA2/WPA3 networks via `nmcli` |
 | **Bluetooth (`hci0`)** | Working | BlueZ `5.88` powered on, scanning nearby BLE/classic devices |
 | **Haptics & Power Key** | Working | `spmi_haptics` (`EVIOCSFF` rumble verified) and `pm8941_pwrkey` (`KEY_POWER` verified) |
 | **Suspend (`s2idle`)** | Working | `echo freeze > /sys/power/state` + RTC wakealarm verified (`success` 0→1, `fail` 0); `cheip-sleep` packaged |
-| **Audio** | Partial | ALSA card `0: X7` + UCM `HiFi` (`Earpiece` playback + `Mic` capture verified via `aplay`/`arecord`; `Headphones`/`Headset Mic` in UCM); WSA881x loudspeaker needs DTS/driver support |
-| **Sensors** | Packaged | `qcom-smgr-accel`, `gyro`, `mag`, `prox` present in kernel; `cheip-device-xiaomi-lavender` pulls in `iio-sensor-proxy` + `iio-sensor-proxy-openrc` (Polkit rule shipped by `cheip-shell`) for next build |
+| **Audio** | Partial | ALSA card `0: X7` + UCM `HiFi` + `50-lavender.conf` `asym` default (`Earpiece` playback + `Mic` capture verified via `aplay`/`arecord`; `Headphones`/`Headset Mic` in UCM); WSA881x loudspeaker needs DTS/driver support |
+| **Sensors** | Working | `iio-sensor-proxy` active with Polkit access for `wheel`; live accelerometer tilt readings verified via `monitor-sensor` |
 | **Modem / Calls / SMS** | Partial / Missing | `qmicli -d qrtr://0` detects SIM slot 1 (`usim`, `present`), but `ModemManager` cycles without an IPA 2.6L data driver; calls & SMS not working |
 | **Camera / `cpufreq`** | Missing | No `/dev/media*` or `cpufreq` in upstream `linux-postmarketos-qcom-sdm660` (`shell.env` pins shell to the faster bootloader-clocked cores `0,5-7` via `taskset -p e1`) |
 
