@@ -96,11 +96,12 @@ jobs:
           cp -r devices/xiaomi-lavender/pkg "$APORTS/cheip/cheip-device-xiaomi-lavender"
           git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" HEAD
           cp keys/cheip-os.rsa.pub "$APORTS/cheip/postmarketos-ui-cheip/"
+          sh devices/xiaomi-lavender/build/prepare-kernel.sh "$APORTS" "$PWD"
           pmbootstrap checksum cheip-shell postmarketos-ui-cheip cheip-device-xiaomi-lavender
           pmbootstrap config ui cheip
       - name: Build Cheip OS packages
         run: |
-          pmbootstrap -y build --arch aarch64 cheip-shell postmarketos-ui-cheip cheip-device-xiaomi-lavender || { tail -n 120 "$WORK/log.txt"; exit 1; }
+          pmbootstrap -y build --arch aarch64 linux-postmarketos-qcom-sdm660 cheip-shell postmarketos-ui-cheip cheip-device-xiaomi-lavender || { tail -n 120 "$WORK/log.txt"; exit 1; }
       - name: Build and export images (Shenchao and Tianma)
         run: |
           mkdir -p out-shenchao out-tianma release-out
