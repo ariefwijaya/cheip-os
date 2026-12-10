@@ -1276,7 +1276,19 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
         "[connection]\nid={}\nuuid={uuid}\ntype=wifi\nautoconnect=true\n\n[wifi]\nmode=infrastructure\nssid={bytes}\n\n[wifi-security]\nkey-mgmt=wpa-psk\npsk={psk}\n\n[ipv4]\nmethod=auto\n\n[ipv6]\nmethod=auto\n",
         ssid.replace(['\n', '\r'], " ")
     );
-    {
+    let helper_ok = Command::new("doas")
+        .args(["-n", "/usr/libexec/cheip/cheip-helper", "wifi-keyfile", &uuid])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .ok()
+        .and_then(|mut child| {
+            use std::io::Write;
+            let wrote = child.stdin.take().map(|mut s| s.write_all(body.as_bytes()).is_ok()).unwrap_or(false);
+            let status = child.wait().ok()?;
+            Some(wrote && status.success())
+        })
+        .unwrap_or(false);
+    if !helper_ok {
         use std::io::Write;
         let mut o = fs::OpenOptions::new();
         o.write(true).create(true).truncate(true);
@@ -1287,14 +1299,15 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
         }
         let mut f = o.open(&file).map_err(|_| "Connection failed".to_string())?;
         f.write_all(body.as_bytes()).map_err(|_| "Connection failed".to_string())?;
+        let _ = Command::new("nmcli").args(["connection", "load", &file]).output();
     }
-    let _ = Command::new("nmcli").args(["connection", "load", &file]).output();
     let out = Command::new("nmcli").args(["--wait", "40", "connection", "up", "uuid", &uuid]).output().map_err(|_| "NetworkManager not available".to_string())?;
     if out.status.success() {
         Ok(())
     } else {
         let err = String::from_utf8_lossy(&out.stderr).to_string();
         let _ = Command::new("nmcli").args(["connection", "delete", "uuid", &uuid]).output();
+        let _ = Command::new("doas").args(["-n", "/usr/libexec/cheip/cheip-helper", "wifi-keyfile-rm", &uuid]).output();
         let _ = fs::remove_file(&file);
         if err.contains("Secrets were required") || err.contains("secrets") || err.contains("802-1X") {
             Err("Wrong password".into())

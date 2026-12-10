@@ -189,6 +189,26 @@ case "${1:-}" in
 		ip link set wlan0 up 2>/dev/null
 		nmcli radio wifi on 2>/dev/null
 		;;
+	wifi-keyfile)
+		# Write a root-owned 0600 NetworkManager keyfile from stdin so the
+		# shell (running as a normal user) never puts a Wi-Fi password on a
+		# command line and NetworkManager's keyfile plugin accepts ownership.
+		uuid=${2:-}
+		echo "$uuid" | grep -Eqx '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' || { echo "bad uuid" >&2; exit 2; }
+		dir=/etc/NetworkManager/system-connections
+		file="$dir/cheip-$uuid.nmconnection"
+		mkdir -p "$dir"
+		umask 077
+		cat > "$file"
+		chown root:root "$file"
+		chmod 600 "$file"
+		nmcli connection load "$file" >/dev/null 2>&1 || true
+		;;
+	wifi-keyfile-rm)
+		uuid=${2:-}
+		echo "$uuid" | grep -Eqx '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' || { echo "bad uuid" >&2; exit 2; }
+		rm -f "/etc/NetworkManager/system-connections/cheip-$uuid.nmconnection"
+		;;
 	netreset)
 		# Settings > Reset: every saved Wi-Fi network forgotten (Bluetooth
 		# devices are removed by the shell with bluetoothctl)
