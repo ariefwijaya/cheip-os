@@ -1,3 +1,4 @@
-# Adreno 512 idles at 19.2 MHz and ramps up slowly, causing scroll/touch stutter.
-# Keep a 370 MHz floor (available: 19.2, 160, 266, 370, 465, 588 MHz).
-ACTION=="add|change", SUBSYSTEM=="devfreq", KERNEL=="5000000.gpu", ATTR{min_freq}="370000000"
+# Adreno 512 idles down to 19.2 MHz and ramps up slowly, causing scroll/touch stutter.
+# Runtime PM suspends the GPU when idle, so keep min_freq at max 588 MHz
+# with 10 ms polling when active (available: 19.2, 160, 266, 370, 465, 588 MHz).
+ACTION=="add|change", SUBSYSTEM=="devfreq", KERNEL=="5000000.gpu", ATTR{min_freq}="588000000", ATTR{polling_interval}="10"
