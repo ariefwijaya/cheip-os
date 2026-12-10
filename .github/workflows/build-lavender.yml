@@ -31,9 +31,9 @@ jobs:
           workspaces: |
             shell
             apps/calc
-          shared-key: aarch64-lavender
+          shared-key: aarch64-lavender-v80
       - name: Build
-        run: sh scripts/cross-shell.sh sysroot cheip-shell-aarch64 strip
+        run: sh devices/xiaomi-lavender/build/cross-shell-aarch64.sh sysroot cheip-shell-aarch64 strip
       - uses: actions/upload-artifact@v4
         with:
           name: shell-aarch64
@@ -72,7 +72,7 @@ jobs:
           yes "" | pmbootstrap init || true
           pmbootstrap config service_manager openrc
           pmbootstrap config device xiaomi-lavender
-          pmbootstrap config kernel tianma
+          pmbootstrap config kernel shenchao
           pmbootstrap config user cheip
           pmbootstrap config hostname cheip-lavender
           pmbootstrap config extra_packages cheip-device-xiaomi-lavender
@@ -101,26 +101,26 @@ jobs:
       - name: Build Cheip OS packages
         run: |
           pmbootstrap -y build --arch aarch64 cheip-shell postmarketos-ui-cheip cheip-device-xiaomi-lavender || { tail -n 120 "$WORK/log.txt"; exit 1; }
-      - name: Build and export images (Tianma and Shenchao)
+      - name: Build and export images (Shenchao and Tianma)
         run: |
-          mkdir -p out-tianma out-shenchao release-out
-          pmbootstrap -y install --zap --password 147147 || { tail -n 120 "$WORK/log.txt"; exit 1; }
-          pmbootstrap export out-tianma
-          ls -la out-tianma
-          for f in out-tianma/boot*.img; do
-            [ -e "$f" ] && cp -L "$f" release-out/boot-tianma.img && break
-          done
-          for f in out-tianma/xiaomi-lavender*.img out-tianma/vbmeta*.img; do
-            [ -e "$f" ] && cp -L "$f" release-out/
-          done
-          pmbootstrap config kernel shenchao
+          mkdir -p out-shenchao out-tianma release-out
           pmbootstrap -y install --zap --password 147147 || { tail -n 120 "$WORK/log.txt"; exit 1; }
           pmbootstrap export out-shenchao
           ls -la out-shenchao
           for f in out-shenchao/boot*.img; do
             [ -e "$f" ] && cp -L "$f" release-out/boot-shenchao.img && break
           done
-          test -s release-out/boot-tianma.img && test -s release-out/boot-shenchao.img
+          for f in out-shenchao/xiaomi-lavender*.img out-shenchao/vbmeta*.img; do
+            [ -e "$f" ] && cp -L "$f" release-out/
+          done
+          pmbootstrap config kernel tianma
+          pmbootstrap -y install --zap --password 147147 || { tail -n 120 "$WORK/log.txt"; exit 1; }
+          pmbootstrap export out-tianma
+          ls -la out-tianma
+          for f in out-tianma/boot*.img; do
+            [ -e "$f" ] && cp -L "$f" release-out/boot-tianma.img && break
+          done
+          test -s release-out/boot-shenchao.img && test -s release-out/boot-tianma.img
           ls -lh release-out
       - uses: actions/upload-artifact@v4
         with:
