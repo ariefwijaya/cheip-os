@@ -19,10 +19,12 @@ Status: `port` — boots into Cheip OS (`linux-postmarketos-qcom-sdm660` `7.2.15
 | **Bluetooth (`hci0`)** | Working | BlueZ `5.88` powered on, scanning nearby BLE/classic devices |
 | **Haptics & Power Key** | Working | `spmi_haptics` (`EVIOCSFF` rumble verified) and `pm8941_pwrkey` (`KEY_POWER` verified) |
 | **Suspend (`s2idle`)** | Working | `echo freeze > /sys/power/state` + RTC wakealarm verified (`success` 0→1, `fail` 0); `cheip-sleep` packaged |
-| **Audio** | Partial | ALSA card `0: X7` + UCM `HiFi` + `50-lavender.conf` `asym` default (`Earpiece` playback + `Mic` capture verified via `aplay`/`arecord`; `Headphones`/`Headset Mic` in UCM); WSA881x loudspeaker needs DTS/driver support |
+| **Audio** | Working | ALSA card `0: X7` (`MAX98937` rev `0x43` loudspeaker via `PRI_MI2S_RX` + UCM2 `HiFi` `Speaker`/`Earpiece`/`Mic` + `50-lavender.conf` `asym` default `aplay`/`arecord`, plus `lavender-jack` 3.5 mm auto-switch) |
+| **Flashlight** | Working | `pm660l_flash` `/sys/class/leds/white:flash` + `61-lavender-flash.rules` verified as non-root `cheip` |
+| **GPS** | Working | `cheip-location` QMI LOC over QRTR (`GPS lock: none`, 6 QZSS satellites heard indoors up to `32.1 dB-Hz`) |
 | **Sensors** | Working | `iio-sensor-proxy` active with Polkit access for `wheel`; live accelerometer tilt readings verified via `monitor-sensor` |
 | **Modem / Calls / SMS** | Partial / Missing | `qmicli -d qrtr://0` detects SIM slot 1 (`usim`, `present`), but `ModemManager` cycles without an IPA 2.6L data driver; calls & SMS not working |
-| **Camera / `cpufreq`** | Missing | No `/dev/media*` or `cpufreq` in upstream `linux-postmarketos-qcom-sdm660` (`shell.env` pins shell to the faster bootloader-clocked cores `0,5-7` via `taskset -p e1`) |
+| **Camera / `cpufreq`** | Missing | No `/dev/media*` yet; `sdm660-mainline#239` CPU OSM driver did not scale physical SDM660 core clocks in testing (missing CPRh/FSM init), so `shell.env` pins shell to fast cores `0,5-7` (`taskset -p e1`) |
 
 ## Display Panel Variants
 
@@ -62,13 +64,18 @@ Back to Android: boot into fastboot (`Volume Down + Power`) and flash the stock 
 - [`install.json`](install.json): fastboot installation steps for the installer.
 - [`build/cross-sysroot-aarch64.sh`](build/cross-sysroot-aarch64.sh): Alpine edge `aarch64` sysroot builder with `g++`, `freetype-dev`, and `aarch64-unknown-linux-musl` C++ symlinks for `skia-bindings`.
 - [`build/cross-shell-aarch64.sh`](build/cross-shell-aarch64.sh): generic ARMv8.0-A cross-build script for `cheip-shell` (`device-skia`) on SDM660.
+- [`build/prepare-kernel.sh`](build/prepare-kernel.sh): applies `kernel/*.patch` and `kernel/config-additions` onto `linux-postmarketos-qcom-sdm660` during image builds.
+- [`kernel/`](kernel): mainline kernel patches (`0001-lavender-add-max98937-speaker.patch`, `0002-arm64-dts-qcom-xiaomi-lavender-enable-flash-led.patch`) and `config-additions`.
 - [`pkg/`](pkg): the `cheip-device-xiaomi-lavender` package:
   - `APKBUILD`: depends on `openrc` and `iio-sensor-proxy(-openrc)`, and installs `/var/lib/cheip/remote-off`.
   - `shell.env`: pins the shell to fast bootloader-clocked cores `0,5-7` (`taskset -p e1`), sets `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, and `linuxkms-skia-opengl` / `linuxkms-femtovg` / `linuxkms-software` selection.
   - `cheip-shell.confd`: runs the shell as user `cheip`.
   - `91-cheip-lavender.rules`: grants the `video` group write access to backlight `bl_power`.
   - `60-lavender-gpu.rules`: keeps active Adreno 512 `5000000.gpu` `min_freq` at `588000000` (588 MHz, `polling_interval=10`) while runtime PM suspends when idle.
-  - `50-lavender.conf` + `lavender-audio.start`: sets ALSA default `asym` (`plughw:0,0` playback, `plughw:0,1` capture) and initializes UCM `HiFi` (`Earpiece`, `Mic`).
+  - `61-lavender-flash.rules`: grants the `video` group write access to `/sys/class/leds/white:flash*` for torch/flash control.
+  - `50-lavender.conf` + `ucm2-HiFi.conf` + `ucm2-lavender.conf` + `lavender-audio.start`: sets ALSA default `asym` (`plughw:0,0` playback, `plughw:0,1` capture) and initializes UCM2 `HiFi` (`Speaker` `MAX98937`, `Earpiece`, `Mic`).
+  - `lavender-jack` + `lavender-jack.initd`: watches the 3.5 mm headset jack and switches audio playback/mic and gain automatically.
+  - `cheip-location`: QRTR QMI DMS/LOC GPS location helper.
   - `cheip-sleep`: `s2idle` suspend helper using RTC wakealarm.
   - `lavender-rtc` + `lavender-rtc.initd`: saves/restores the PM660 `rtc0` delta across reboots (`/var/lib/cheip/rtc-offset`) so date & time survive offline reboots.
-  - `cheip-device-xiaomi-lavender.post-install` / `.post-upgrade`: enables Cheip OS OpenRC services (`polkit`, `iio-sensor-proxy`, `lavender-rtc`, etc.) in `default`, removes `cheip-firmware`, and disables `tty1` getty.
+  - `cheip-device-xiaomi-lavender.post-install` / `.post-upgrade`: enables Cheip OS OpenRC services (`polkit`, `iio-sensor-proxy`, `lavender-rtc`, `lavender-jack`, etc.) in `default`, removes `cheip-firmware`, and disables `tty1` getty.
