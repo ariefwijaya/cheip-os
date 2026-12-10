@@ -1,7 +1,7 @@
 # Maintainer: ariefwijaya <ariefwijaya@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-lavender
 pkgver=0.1.0
-pkgrel=9
+pkgrel=10
 pkgdesc="Cheip OS on the Xiaomi Redmi Note 7: screen, audio UCM, sleep, sensors, camera, modem, OpenRC setup"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
@@ -33,6 +33,9 @@ package() {
 	install -Dm755 "$srcdir"/lavender-modem-watch "$pkgdir"/usr/libexec/cheip/lavender-modem-watch
 	install -Dm755 "$srcdir"/lavender-modem.initd "$pkgdir"/etc/init.d/lavender-modem
 	install -Dm644 "$srcdir"/10-cheip-usb-ssh.conf "$pkgdir"/etc/ssh/sshd_config.d/10-cheip-usb-ssh.conf
+	mkdir -p "$pkgdir"/etc/runlevels/default
+	ln -sf /etc/init.d/lavender-modem "$pkgdir"/etc/runlevels/default/lavender-modem
+	ln -sf /etc/init.d/msm-modem-uim-selection "$pkgdir"/etc/runlevels/default/msm-modem-uim-selection
 	# Keep sshd reachable over USB during porting/maintenance instead of
 	# replacing port 22 with pubkey-only dropbear via cheip-remote.
 	install -Dm644 /dev/null "$pkgdir"/var/lib/cheip/remote-off
