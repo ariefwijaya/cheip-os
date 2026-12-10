@@ -1,5 +1,9 @@
 #!/bin/sh
-# cheip-firmware is for the Lumia: it stops the "adsp" remoteproc on boot.
-# On Qualcomm SDM660 devices postmarketOS handles remoteproc firmware loading.
+# Ensure OpenRC services are enabled even when postmarketos-ui-cheip ran
+# before openrc was installed, and remove Lumia-only cheip-firmware.
+for s in dbus networkmanager modemmanager bluetooth bluealsa cheip-bootcheck cheip-usb cheip-shell; do
+	[ -x "/etc/init.d/$s" ] && rc-update add "$s" default >/dev/null 2>&1 || true
+done
 rc-update del cheip-firmware default >/dev/null 2>&1 || true
+sed -i 's/^tty1::/#tty1::/' /etc/inittab 2>/dev/null || true
 exit 0
