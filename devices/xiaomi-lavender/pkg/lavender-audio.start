@@ -1,0 +1,11 @@
+#!/bin/sh
+# Xiaomi Redmi Note 7: enable ALSA UCM HiFi verb with Earpiece and Mic at boot.
+# Upstream UCM2 (/usr/share/alsa/ucm2/Xiaomi/lavender/HiFi.conf) provides
+# Earpiece, Headphones, Mic, and Headset Mic (Speaker WSA881x is not yet in
+# the upstream device tree).
+for i in 1 2 3 4 5 6 7 8 9 10; do
+	grep -q "Xiaomi Redmi Note 7" /proc/asound/cards 2>/dev/null && break
+	sleep 2
+done
+alsaucm -c "Xiaomi Redmi Note 7" set _verb HiFi set _enadev Earpiece set _enadev Mic > /var/log/cheip-lavender-audio.txt 2>&1
+exit 0

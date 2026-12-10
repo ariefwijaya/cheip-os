@@ -10,17 +10,19 @@ Status: `port` — boots into Cheip OS (`linux-postmarketos-qcom-sdm660` `7.2.15
 
 | Subsystem | Status | Notes |
 |---|---|---|
-| **Display & GPU** | Working | `1080×2340` @ 60 Hz, Adreno 512 DRM/KMS (`linuxkms-femtovg`, `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`) |
+| **Display & GPU** | Working | `1080×2340` @ 60 Hz, Adreno 512 DRM/KMS (`linuxkms-femtovg`, `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`); onboarding + Home Screen verified |
 | **Touchscreen** | Working | `nt36672a-ts` (`/dev/input/event3`) delivering live `libinput` events to `cheip-shell` |
 | **USB Networking / SSH** | Working | Cheip OS composite gadget (`172.16.42.1`), `sshd` + `http://172.16.42.1/log.txt` |
 | **Storage & Swap** | Working | 50.4 GB ext4 rootfs on `userdata` + 2 GB `zram0` (lz4) |
 | **Battery & Charging** | Working | `qcom-battery` + `pm660-charger` reporting level, voltage, current, and USB online state |
 | **Wi-Fi (`wlan0`)** | Working | `ath10k_snoc` (`wcn3990`) active, scanning WPA2/WPA3 networks via `nmcli` |
 | **Bluetooth (`hci0`)** | Working | BlueZ `5.88` powered on, scanning nearby BLE/classic devices |
-| **Audio** | Partial | ALSA card `0: X7` + UCM `HiFi` (`Earpiece`, `Mic`, `Headphones`, `Headset Mic`); `Speaker` playback route not in upstream UCM yet |
-| **Sensors / Haptics / Keys** | Detected | `qcom-smgr-accel` (250 Hz), `gyro`, `mag`, `prox`, `spmi_haptics`, `pm8941_pwrkey` (auto-rotate not physically verified yet) |
-| **Suspend (`s2idle`)** | Untested | `s2idle` available in `/sys/power/mem_sleep` |
-| **Modem / Calls / SMS / Camera / cpufreq** | Missing | Not working yet on upstream `linux-postmarketos-qcom-sdm660` (`ModemManager` reports no modem; no `/dev/media*`) |
+| **Haptics & Power Key** | Working | `spmi_haptics` (`EVIOCSFF` rumble verified) and `pm8941_pwrkey` (`KEY_POWER` verified) |
+| **Suspend (`s2idle`)** | Working | `echo freeze > /sys/power/state` + RTC wakealarm verified (`success` 0→1, `fail` 0); `cheip-sleep` packaged |
+| **Audio** | Partial | ALSA card `0: X7` + UCM `HiFi` (`Earpiece` playback + `Mic` capture verified via `aplay`/`arecord`; `Headphones`/`Headset Mic` in UCM); WSA881x loudspeaker needs DTS/driver support |
+| **Sensors** | Packaged | `qcom-smgr-accel`, `gyro`, `mag`, `prox` present in kernel; `iio-sensor-proxy` + Polkit rule packaged in `cheip-device-xiaomi-lavender` for next build |
+| **Modem / Calls / SMS** | Partial / Missing | `qmicli -d qrtr://0` detects SIM slot 1 (`usim`, `present`), but `ModemManager` cycles without an IPA 2.6L data driver; calls & SMS not working |
+| **Camera / `cpufreq`** | Missing | No `/dev/media*` or `cpufreq` in upstream `linux-postmarketos-qcom-sdm660` (`shell.env` pins shell to Kryo Gold cores `1-4`) |
 
 ## Display Panel Variants
 
@@ -60,8 +62,11 @@ Back to Android: boot into fastboot (`Volume Down + Power`) and flash the stock 
 - [`install.json`](install.json): fastboot installation steps for the installer.
 - [`build/cross-shell-aarch64.sh`](build/cross-shell-aarch64.sh): generic ARMv8.0-A cross-build script for `cheip-shell` on SDM660.
 - [`pkg/`](pkg): the `cheip-device-xiaomi-lavender` package:
-  - `APKBUILD`: depends on `openrc` so OpenRC runlevels exist before post-install hooks run, and installs `/var/lib/cheip/remote-off`.
-  - `shell.env`: sets `FD_MESA_DEBUG=inorder` (for Adreno 5xx text rendering), `SLINT_SCALE_FACTOR=3`, and `linuxkms-femtovg` / `linuxkms-software` selection.
+  - `APKBUILD`: depends on `openrc` and `iio-sensor-proxy(-openrc)`, and installs `/var/lib/cheip/remote-off`.
+  - `shell.env`: pins the shell to Kryo 260 Gold cores (`taskset -p 1e`), sets `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, and `linuxkms-femtovg` / `linuxkms-software` selection.
   - `cheip-shell.confd`: runs the shell as user `cheip`.
   - `91-cheip-lavender.rules`: grants the `video` group write access to backlight `bl_power`.
-  - `cheip-device-xiaomi-lavender.post-install` / `.post-upgrade`: enables Cheip OS OpenRC services in `default`, removes the Lumia-specific `cheip-firmware` service, and disables `tty1` getty.
+  - `50-lavender.conf` + `lavender-audio.start`: sets ALSA default PCM `hw:0,0` and initializes UCM `HiFi` (`Earpiece`, `Mic`).
+  - `cheip-sleep`: `s2idle` suspend helper using RTC wakealarm.
+  - `50-cheip-sensors.rules`: Polkit rule allowing `cheip` / `wheel` to claim `iio-sensor-proxy`.
+  - `cheip-device-xiaomi-lavender.post-install` / `.post-upgrade`: enables Cheip OS OpenRC services (`polkit`, `iio-sensor-proxy`, etc.) in `default`, removes `cheip-firmware`, and disables `tty1` getty.
