@@ -38,7 +38,7 @@ index f98f12705..3755e25b4 100644
  		};
  
  		vreg_l12a_1p8: l12 {
-@@ -795,3 +800,311 @@ &wifi {
+@@ -795,3 +800,270 @@ &wifi {
  
  	status = "okay";
  };
@@ -122,16 +122,6 @@ index f98f12705..3755e25b4 100644
 +	status = "okay";
 +
 +	ports {
-+		port@0 {
-+			reg = <0>;
-+
-+			csiphy0_ep: endpoint {
-+				clock-lanes = <7>;
-+				data-lanes = <0 1>;
-+				remote-endpoint = <&cam_depth_ep>;
-+			};
-+		};
-+
 +		port@1 {
 +			reg = <1>;
 +
@@ -156,37 +146,6 @@ index f98f12705..3755e25b4 100644
 +
 +&cci {
 +	status = "okay";
-+};
-+
-+&cci_i2c0 {
-+	camera@18 {
-+		compatible = "samsung,s5k5e8";
-+		reg = <0x18>;
-+
-+		clocks = <&mmcc CAMSS_MCLK0_CLK>;
-+		assigned-clocks = <&mmcc CAMSS_MCLK0_CLK>;
-+		assigned-clock-rates = <24000000>;
-+
-+		reset-gpios = <&tlmm 48 GPIO_ACTIVE_LOW>;
-+
-+		vdda-supply = <&cam_avdd_aux_2p8>;
-+		vddd-supply = <&cam_dvdd_aux_1p2>;
-+		vddio-supply = <&vreg_l11a_1p8>;
-+
-+		pinctrl-names = "default";
-+		pinctrl-0 = <&cam_depth_default>;
-+
-+		orientation = <1>;
-+		rotation = <270>;
-+
-+		port {
-+			cam_depth_ep: endpoint {
-+				data-lanes = <1 2>;
-+				link-frequencies = /bits/ 64 <418000000>;
-+				remote-endpoint = <&csiphy0_ep>;
-+			};
-+		};
-+	};
 +};
 +
 +&cci_i2c1 {
@@ -218,7 +177,7 @@ index f98f12705..3755e25b4 100644
 +		pinctrl-0 = <&cam_main_default>;
 +
 +		orientation = <1>;
-+		rotation = <270>;
++		rotation = <90>;
 +
 +		port {
 +			cam_main_ep: endpoint {
@@ -248,7 +207,7 @@ index f98f12705..3755e25b4 100644
 +		pinctrl-0 = <&cam_front_default>;
 +
 +		orientation = <0>;
-+		rotation = <90>;
++		rotation = <270>;
 +
 +		port {
 +			cam_front_ep: endpoint {
