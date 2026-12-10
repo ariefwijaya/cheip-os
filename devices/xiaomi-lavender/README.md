@@ -10,7 +10,7 @@ Status: `port` — boots into Cheip OS (`linux-postmarketos-qcom-sdm660` `7.2.15
 
 | Subsystem | Status | Notes |
 |---|---|---|
-| **Display & GPU** | Working | `1080×2340` @ 60 Hz, Adreno 512 DRM/KMS (`linuxkms-skia-opengl` with `linuxkms-femtovg` fallback, `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, GPU floor 370 MHz via `60-lavender-gpu.rules`); onboarding + Home Screen verified |
+| **Display & GPU** | Working | `1080×2340` @ 60 Hz, Adreno 512 DRM/KMS (`linuxkms-skia-opengl` with `linuxkms-femtovg` fallback, `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, GPU floor 588 MHz when active via `60-lavender-gpu.rules`); onboarding + Home Screen verified |
 | **Touchscreen** | Working | `nt36672a-ts` (`/dev/input/event3`) delivering live `libinput` events to `cheip-shell` |
 | **USB Networking / SSH** | Working | Cheip OS composite gadget (`172.16.42.1`), `sshd` + `http://172.16.42.1/log.txt` |
 | **Storage & Swap** | Working | 48.8G (`df -h`) ext4 rootfs on `userdata` + 2 GB `zram0` (lz4) |
@@ -67,7 +67,8 @@ Back to Android: boot into fastboot (`Volume Down + Power`) and flash the stock 
   - `shell.env`: pins the shell to fast bootloader-clocked cores `0,5-7` (`taskset -p e1`), sets `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, and `linuxkms-skia-opengl` / `linuxkms-femtovg` / `linuxkms-software` selection.
   - `cheip-shell.confd`: runs the shell as user `cheip`.
   - `91-cheip-lavender.rules`: grants the `video` group write access to backlight `bl_power`.
-  - `60-lavender-gpu.rules`: keeps Adreno 512 `5000000.gpu` `min_freq` at `370000000` (370 MHz) instead of idling at `19200000`.
+  - `60-lavender-gpu.rules`: keeps active Adreno 512 `5000000.gpu` `min_freq` at `588000000` (588 MHz, `polling_interval=10`) while runtime PM suspends when idle.
   - `50-lavender.conf` + `lavender-audio.start`: sets ALSA default `asym` (`plughw:0,0` playback, `plughw:0,1` capture) and initializes UCM `HiFi` (`Earpiece`, `Mic`).
   - `cheip-sleep`: `s2idle` suspend helper using RTC wakealarm.
-  - `cheip-device-xiaomi-lavender.post-install` / `.post-upgrade`: enables Cheip OS OpenRC services (`polkit`, `iio-sensor-proxy`, etc.) in `default`, removes `cheip-firmware`, and disables `tty1` getty.
+  - `lavender-rtc` + `lavender-rtc.initd`: saves/restores the PM660 `rtc0` delta across reboots (`/var/lib/cheip/rtc-offset`) so date & time survive offline reboots.
+  - `cheip-device-xiaomi-lavender.post-install` / `.post-upgrade`: enables Cheip OS OpenRC services (`polkit`, `iio-sensor-proxy`, `lavender-rtc`, etc.) in `default`, removes `cheip-firmware`, and disables `tty1` getty.
