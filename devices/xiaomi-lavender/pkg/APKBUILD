@@ -1,22 +1,15 @@
 # Maintainer: ariefwijaya <ariefwijaya@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-lavender
 pkgver=0.1.0
-pkgrel=7
+pkgrel=8
 pkgdesc="Cheip OS on the Xiaomi Redmi Note 7: screen, audio UCM, sleep, sensors, camera, OpenRC setup"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
-arch="aarch64"
+arch="noarch"
 license="GPL-3.0-or-later"
-depends="openrc cheip-shell postmarketos-ui-cheip alsa-ucm-conf alsa-utils iio-sensor-proxy iio-sensor-proxy-openrc v4l-utils py3-numpy py3-pillow ffmpeg"
-makedepends="gcc"
+depends="openrc cheip-shell postmarketos-ui-cheip alsa-ucm-conf alsa-utils iio-sensor-proxy iio-sensor-proxy-openrc libcamera libcamera-gstreamer libcamera-ipa"
 install="$pkgname.post-install $pkgname.post-upgrade"
-source="shell.env cheip-shell.confd 91-cheip-lavender.rules 60-lavender-gpu.rules 61-lavender-flash.rules 50-lavender.conf ucm2-HiFi.conf ucm2-lavender.conf lavender-audio.start lavender-jack lavender-jack.initd cheip-sleep cheip-location lavender-rtc lavender-rtc.initd cheip-camera lavender_isp.c"
+source="shell.env cheip-shell.confd 91-cheip-lavender.rules 60-lavender-gpu.rules 61-lavender-flash.rules 50-lavender.conf ucm2-HiFi.conf ucm2-lavender.conf lavender-audio.start lavender-jack lavender-jack.initd cheip-sleep cheip-location lavender-rtc lavender-rtc.initd s5kgm1.yaml ov13855.yaml"
 options="!check"
-builddir="$srcdir"
-
-build() {
-	${CC:-gcc} -O3 -shared -fPIC -fno-builtin -nostdlib \
-		-o "$builddir"/liblavenderisp.so "$srcdir"/lavender_isp.c
-}
 
 package() {
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
@@ -32,8 +25,8 @@ package() {
 	install -Dm755 "$srcdir"/cheip-location "$pkgdir"/usr/libexec/cheip/cheip-location
 	install -Dm755 "$srcdir"/lavender-rtc "$pkgdir"/usr/libexec/cheip/lavender-rtc
 	install -Dm755 "$srcdir"/lavender-rtc.initd "$pkgdir"/etc/init.d/lavender-rtc
-	install -Dm755 "$srcdir"/cheip-camera "$pkgdir"/usr/libexec/cheip/cheip-camera
-	install -Dm755 "$builddir"/liblavenderisp.so "$pkgdir"/usr/libexec/cheip/liblavenderisp.so
+	install -Dm644 "$srcdir"/s5kgm1.yaml "$pkgdir"/usr/share/libcamera/ipa/softisp/s5kgm1.yaml
+	install -Dm644 "$srcdir"/ov13855.yaml "$pkgdir"/usr/share/libcamera/ipa/softisp/ov13855.yaml
 	install -Dm644 "$srcdir"/60-lavender-gpu.rules "$pkgdir"/usr/lib/udev/rules.d/60-lavender-gpu.rules
 	install -Dm644 "$srcdir"/61-lavender-flash.rules "$pkgdir"/usr/lib/udev/rules.d/61-lavender-flash.rules
 	# Keep sshd reachable over USB during porting/maintenance instead of
