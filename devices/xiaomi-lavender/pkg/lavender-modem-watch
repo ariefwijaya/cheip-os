@@ -2,9 +2,105 @@
 # ModemManager leaves a modem "disabled" (radio off) until somebody enables
 # it, and without mobile data nothing here would: no network, no SMS. Enable
 # it whenever it is ready, except in airplane mode (flag of cheip-airplane).
-# Nothing happens without a SIM (state "failed") or before its PIN ("locked").
+# Ensure the real USIM slot (skipping Xiaomi's dummy 8999999999999999 ICCID) is
+# provisioned and force gsm|umts (SDM660 mainline lacks an IPA v2.6L driver, so
+# LTE Default EPS Bearer attachment crashes MPSS at ipa_util.c:1089).
 FLAG=/var/lib/cheip/airplane
 last=
+last_reprobe=0
+
+uptime_sec() {
+	awk '{print int($1)}' /proc/uptime 2>/dev/null || echo 0
+}
+
+find_real_slot() {
+	printf '%s\n' "$1" | awk '
+		/Physical slot [0-9]+:/ {
+			slot = $3
+			sub(/:/, "", slot)
+			present = 0
+		}
+		/Card status: present/ {
+			present = 1
+		}
+		/ICCID:/ && present {
+			iccid = $2
+			if (first == "") first = slot
+			if (iccid !~ /^8999999999999999/ && real == "") real = slot
+		}
+		END {
+			if (real != "") print real
+			else if (first != "") print first
+		}
+	'
+}
+
+find_slot_aid() {
+	printf '%s\n' "$1" | awk -v target="$2" '
+		/^Slot \[/ {
+			s = $2
+			sub(/^\[/, "", s)
+			sub(/\]:$/, "", s)
+			in_slot = (s == target)
+			in_usim = 0
+		}
+		in_slot && /Application type:.*usim \(2\)/ {
+			in_usim = 1
+			next
+		}
+		in_slot && in_usim && /Application ID:/ {
+			want_aid = 1
+			next
+		}
+		want_aid {
+			gsub(/^[ \t]+|[ \t]+$/, "", $0)
+			print $0
+			exit
+		}
+	'
+}
+
+ensure_sim_and_mode() {
+	qmicli --silent -pd qrtr://0 --uim-noop >/dev/null 2>&1 || return 1
+
+	slots=$(qmicli -pd qrtr://0 --uim-get-slot-status 2>/dev/null) || return 1
+	slot=$(find_real_slot "$slots")
+	[ -n "$slot" ] || return 1
+
+	cards=$(qmicli -pd qrtr://0 --uim-get-card-status 2>/dev/null) || return 1
+	aid=$(find_slot_aid "$cards" "$slot")
+	[ -n "$aid" ] || return 1
+
+	prefs=$(qmicli -pd qrtr://0 --nas-get-system-selection-preference 2>/dev/null || true)
+	if printf '%s\n' "$prefs" | grep -q "Mode preference:.*lte"; then
+		echo "$(date '+%F %T') forcing gsm|umts mode to avoid LTE IPA crash"
+		qmicli -pd qrtr://0 --dms-set-operating-mode=low-power >/dev/null 2>&1 || true
+		qmicli -pd qrtr://0 --nas-set-system-selection-preference='gsm|umts' >/dev/null 2>&1 || true
+	fi
+
+	changed=0
+	primary_gw=$(printf '%s\n' "$cards" | sed -n 's/^[ \t]*Primary GW:[ \t]*//p' | head -n1)
+	if ! printf '%s\n' "$primary_gw" | grep -q "slot '$slot'"; then
+		echo "$(date '+%F %T') provisioning real USIM on slot $slot ($aid)"
+		if [ "$primary_gw" != "session doesn't exist" ]; then
+			qmicli -pd qrtr://0 --uim-change-provisioning-session='activate=no,session-type=primary-gw-provisioning' >/dev/null 2>&1 || true
+		fi
+		if qmicli -pd qrtr://0 --uim-change-provisioning-session="slot=$slot,activate=yes,session-type=primary-gw-provisioning,aid=$aid" >/dev/null 2>&1; then
+			changed=1
+		fi
+	fi
+
+	opmode=$(qmicli -pd qrtr://0 --dms-get-operating-mode 2>/dev/null || true)
+	case "$opmode" in
+		*"'shutting-down'"*|*"'low-power'"*|*"'offline'"*)
+			qmicli -pd qrtr://0 --dms-set-operating-mode=online >/dev/null 2>&1 || true
+			;;
+	esac
+
+	[ "$changed" = 1 ] && return 0
+	return 1
+}
+
 while true; do
 	info=$(mmcli -m any -K 2>/dev/null)
 	state=$(printf '%s\n' "$info" | sed -n 's/^modem\.generic\.state  *: *//p')
@@ -18,8 +114,20 @@ while true; do
 			enabled|searching|registered|connecting|connected) mmcli -m any --disable ;;
 			disabled) [ "$power" = low ] || mmcli -m any --set-power-state-low ;;
 		esac
-	elif [ "$state" = disabled ]; then
-		mmcli -m any --enable
+	else
+		if [ -z "$state" ] || [ "$state" = failed ]; then
+			ensure_sim_and_mode || true
+			if [ "$state" = failed ]; then
+				now=$(uptime_sec)
+				if [ $((now - last_reprobe)) -ge 45 ]; then
+					echo "$(date '+%F %T') modem stalled in failed state; restarting ModemManager to reprobe"
+					last_reprobe=$now
+					killall -TERM ModemManager 2>/dev/null || true
+				fi
+			fi
+		elif [ "$state" = disabled ]; then
+			mmcli -m any --enable
+		fi
 	fi
 	sleep 15
 done
