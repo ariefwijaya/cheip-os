@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 180
     env:
       CHEIP_ARCH: aarch64
-      CHEIP_FEATURES: device
+      CHEIP_FEATURES: device-skia
     steps:
       - uses: actions/checkout@v4
       - name: Version
@@ -22,7 +22,7 @@ jobs:
           VER="$(tr -d ' \n' < RELEASE)"
           sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
       - name: Alpine edge aarch64 sysroot
-        run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
+        run: sh devices/xiaomi-lavender/build/cross-sysroot-aarch64.sh "$PWD/sysroot"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-unknown-linux-musl
@@ -31,7 +31,7 @@ jobs:
           workspaces: |
             shell
             apps/calc
-          shared-key: aarch64-lavender-v80
+          shared-key: aarch64-lavender-v80-skia
       - name: Build
         run: sh devices/xiaomi-lavender/build/cross-shell-aarch64.sh sysroot cheip-shell-aarch64 strip
       - uses: actions/upload-artifact@v4
