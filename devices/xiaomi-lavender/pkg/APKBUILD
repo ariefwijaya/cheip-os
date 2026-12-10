@@ -1,20 +1,24 @@
 # Maintainer: ariefwijaya <ariefwijaya@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-lavender
 pkgver=0.1.0
-pkgrel=1
-pkgdesc="Cheip OS on the Xiaomi Redmi Note 7: screen backend, OpenRC setup, backlight permissions"
+pkgrel=4
+pkgdesc="Cheip OS on the Xiaomi Redmi Note 7: screen, audio UCM, sleep, sensors, OpenRC setup"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
 license="GPL-3.0-or-later"
-depends="openrc cheip-shell postmarketos-ui-cheip alsa-ucm-conf alsa-utils"
+depends="openrc cheip-shell postmarketos-ui-cheip alsa-ucm-conf alsa-utils iio-sensor-proxy iio-sensor-proxy-openrc"
 install="$pkgname.post-install $pkgname.post-upgrade"
-source="shell.env cheip-shell.confd 91-cheip-lavender.rules"
+source="shell.env cheip-shell.confd 91-cheip-lavender.rules 60-lavender-gpu.rules 50-lavender.conf lavender-audio.start cheip-sleep"
 options="!check"
 
 package() {
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
 	install -Dm644 "$srcdir"/cheip-shell.confd "$pkgdir"/etc/conf.d/cheip-shell
 	install -Dm644 "$srcdir"/91-cheip-lavender.rules "$pkgdir"/usr/lib/udev/rules.d/91-cheip-lavender.rules
+	install -Dm644 "$srcdir"/50-lavender.conf "$pkgdir"/etc/alsa/conf.d/50-lavender.conf
+	install -Dm755 "$srcdir"/lavender-audio.start "$pkgdir"/etc/local.d/lavender-audio.start
+	install -Dm755 "$srcdir"/cheip-sleep "$pkgdir"/usr/libexec/cheip/cheip-sleep
+	install -Dm644 "$srcdir"/60-lavender-gpu.rules "$pkgdir"/usr/lib/udev/rules.d/60-lavender-gpu.rules
 	# Keep sshd reachable over USB during porting/maintenance instead of
 	# replacing port 22 with pubkey-only dropbear via cheip-remote.
 	install -Dm644 /dev/null "$pkgdir"/var/lib/cheip/remote-off

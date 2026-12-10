@@ -2,9 +2,27 @@
 
 Qualcomm Snapdragon 660 (SDM660, Kryo 260 ARMv8.0-A), 4 GB RAM (also sold in 3/6 GB variants), Adreno 512 GPU, 6.3" 1080×2340 IPS LCD, eMMC + microSD, single `boot` partition (no A/B slots). 64-bit (`aarch64`).
 
-Status: `port` (initial bring-up in progress, using upstream postmarketOS `device-xiaomi-lavender`, `firmware-xiaomi-lavender`, and `linux-postmarketos-qcom-sdm660`).
+Status: `port` — boots into Cheip OS (`linux-postmarketos-qcom-sdm660` `7.2.15-sdm660`, upstream issue [#98](https://github.com/cheipstudio-cmyk/cheip-os/issues/98)).
 
-> **CPU Note:** Snapdragon 660 Kryo 260 cores are ARMv8.0-A and do not support ARMv8.2-A instructions (`-mcpu=cortex-a55` in `scripts/cross-env.sh` causes `SIGILL`). Use [`build/cross-shell-aarch64.sh`](build/cross-shell-aarch64.sh) to compile `cheip-shell` for generic `aarch64`.
+> **CPU Note:** Snapdragon 660 Kryo 260 cores are ARMv8.0-A and do not support ARMv8.2-A instructions (`-mcpu=cortex-a55` in `scripts/cross-env.sh` causes `SIGILL`). Use [`build/cross-sysroot-aarch64.sh`](build/cross-sysroot-aarch64.sh) and [`build/cross-shell-aarch64.sh`](build/cross-shell-aarch64.sh) to compile `cheip-shell` for generic `aarch64` with `device-skia`.
+
+## Status (Verified on Global M1901F7G, Shenchao panel)
+
+| Subsystem | Status | Notes |
+|---|---|---|
+| **Display & GPU** | Working | `1080×2340` @ 60 Hz, Adreno 512 DRM/KMS (`linuxkms-skia-opengl` with `linuxkms-femtovg` fallback, `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, GPU floor 370 MHz via `60-lavender-gpu.rules`); onboarding + Home Screen verified |
+| **Touchscreen** | Working | `nt36672a-ts` (`/dev/input/event3`) delivering live `libinput` events to `cheip-shell` |
+| **USB Networking / SSH** | Working | Cheip OS composite gadget (`172.16.42.1`), `sshd` + `http://172.16.42.1/log.txt` |
+| **Storage & Swap** | Working | 50.4 GB ext4 rootfs on `userdata` + 2 GB `zram0` (lz4) |
+| **Battery & Charging** | Working | `qcom-battery` + `pm660-charger` reporting level, voltage, current, and USB online state |
+| **Wi-Fi (`wlan0`)** | Working | `ath10k_snoc` (`wcn3990`) active, scanning WPA2/WPA3 networks via `nmcli` |
+| **Bluetooth (`hci0`)** | Working | BlueZ `5.88` powered on, scanning nearby BLE/classic devices |
+| **Haptics & Power Key** | Working | `spmi_haptics` (`EVIOCSFF` rumble verified) and `pm8941_pwrkey` (`KEY_POWER` verified) |
+| **Suspend (`s2idle`)** | Working | `echo freeze > /sys/power/state` + RTC wakealarm verified (`success` 0→1, `fail` 0); `cheip-sleep` packaged |
+| **Audio** | Partial | ALSA card `0: X7` + UCM `HiFi` (`Earpiece` playback + `Mic` capture verified via `aplay`/`arecord`; `Headphones`/`Headset Mic` in UCM); WSA881x loudspeaker needs DTS/driver support |
+| **Sensors** | Packaged | `qcom-smgr-accel`, `gyro`, `mag`, `prox` present in kernel; `cheip-device-xiaomi-lavender` pulls in `iio-sensor-proxy` + `iio-sensor-proxy-openrc` (Polkit rule shipped by `cheip-shell`) for next build |
+| **Modem / Calls / SMS** | Partial / Missing | `qmicli -d qrtr://0` detects SIM slot 1 (`usim`, `present`), but `ModemManager` cycles without an IPA 2.6L data driver; calls & SMS not working |
+| **Camera / `cpufreq`** | Missing | No `/dev/media*` or `cpufreq` in upstream `linux-postmarketos-qcom-sdm660` (`shell.env` pins shell to the faster bootloader-clocked cores `0,5-7` via `taskset -p e1`) |
 
 ## Display Panel Variants
 
@@ -42,10 +60,14 @@ Back to Android: boot into fastboot (`Volume Down + Power`) and flash the stock 
 
 - [`device.json`](device.json): device metadata, bring-up status, and notes.
 - [`install.json`](install.json): fastboot installation steps for the installer.
-- [`build/cross-shell-aarch64.sh`](build/cross-shell-aarch64.sh): generic ARMv8.0-A cross-build script for `cheip-shell` on SDM660.
+- [`build/cross-sysroot-aarch64.sh`](build/cross-sysroot-aarch64.sh): Alpine edge `aarch64` sysroot builder with `g++`, `freetype-dev`, and `aarch64-unknown-linux-musl` C++ symlinks for `skia-bindings`.
+- [`build/cross-shell-aarch64.sh`](build/cross-shell-aarch64.sh): generic ARMv8.0-A cross-build script for `cheip-shell` (`device-skia`) on SDM660.
 - [`pkg/`](pkg): the `cheip-device-xiaomi-lavender` package:
-  - `APKBUILD`: depends on `openrc` so OpenRC runlevels exist before post-install hooks run, and installs `/var/lib/cheip/remote-off`.
-  - `shell.env`: sets `FD_MESA_DEBUG=inorder` (for Adreno 5xx text rendering), `SLINT_SCALE_FACTOR=3`, and standard `linuxkms-*` DRM/KMS backend selection.
+  - `APKBUILD`: depends on `openrc` and `iio-sensor-proxy(-openrc)`, and installs `/var/lib/cheip/remote-off`.
+  - `shell.env`: pins the shell to fast bootloader-clocked cores `0,5-7` (`taskset -p e1`), sets `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, and `linuxkms-skia-opengl` / `linuxkms-femtovg` / `linuxkms-software` selection.
   - `cheip-shell.confd`: runs the shell as user `cheip`.
   - `91-cheip-lavender.rules`: grants the `video` group write access to backlight `bl_power`.
-  - `cheip-device-xiaomi-lavender.post-install` / `.post-upgrade`: enables Cheip OS OpenRC services in `default`, removes the Lumia-specific `cheip-firmware` service, and disables `tty1` getty.
+  - `60-lavender-gpu.rules`: keeps Adreno 512 `5000000.gpu` `min_freq` at `370000000` (370 MHz) instead of idling at `19200000`.
+  - `50-lavender.conf` + `lavender-audio.start`: sets ALSA default `asym` (`plughw:0,0` playback, `plughw:0,1` capture) and initializes UCM `HiFi` (`Earpiece`, `Mic`).
+  - `cheip-sleep`: `s2idle` suspend helper using RTC wakealarm.
+  - `cheip-device-xiaomi-lavender.post-install` / `.post-upgrade`: enables Cheip OS OpenRC services (`polkit`, `iio-sensor-proxy`, etc.) in `default`, removes `cheip-firmware`, and disables `tty1` getty.
