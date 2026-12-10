@@ -6,7 +6,7 @@
         "en": "Install to the internal memory (fastboot)"
       },
       "summary": {
-        "en": "Replaces Android. The boot image goes to boot and Cheip OS goes to the userdata partition."
+        "en": "Replaces Android. The boot image goes to boot, Android dtbo is erased, and Cheip OS goes to userdata."
       },
       "requirements": {
         "en": [
@@ -48,6 +48,14 @@
           },
           "body": {
             "en": "Run `fastboot flash userdata xiaomi-lavender.img`. Wait a few minutes and do not write to any other partition."
+          }
+        },
+        {
+          "title": {
+            "en": "Erase Android dtbo"
+          },
+          "body": {
+            "en": "Run `fastboot erase dtbo` (mandatory: Qualcomm ABL otherwise fails `ufdt apply overlay failed` against the mainline DTB and falls back to fastboot)."
           }
         },
         {
