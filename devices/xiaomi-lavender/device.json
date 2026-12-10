@@ -7,23 +7,27 @@
   "pmos_device": "xiaomi-lavender",
   "status": "port",
   "maintainer": "ariefwijaya",
-  "works": [],
-  "missing": [
+  "works": [
     "display",
     "touch",
     "gpu",
     "usb",
+    "storage",
     "battery",
+    "charging",
     "wifi",
-    "bluetooth",
+    "bluetooth"
+  ],
+  "missing": [
     "audio",
     "modem",
     "calls",
     "sms",
-    "sensors",
     "camera",
-    "suspend"
+    "sensors",
+    "suspend",
+    "cpufreq"
   ],
   "install": "fastboot",
-  "notes": "SDM660 (Snapdragon 660), 4 GB RAM, Adreno 512, 1080x2340 LCD (Tianma, Shenchao, or BOE panel variants), eMMC + microSD. Uses upstream postmarketOS mainline kernel (linux-postmarketos-qcom-sdm660) and device-xiaomi-lavender without custom kernel patches in this initial bring-up. Global M1901F7G test unit has NVTCapacitiveTouchScreen (Novatek NT36672A -> tianma or shenchao). See README.md."
+  "notes": "SDM660 (Snapdragon 660, Kryo 260 ARMv8.0-A), 4 GB RAM, Adreno 512, 1080x2340 LCD (Tianma, Shenchao, or BOE panel variants), eMMC + microSD. Uses upstream postmarketOS mainline kernel (linux-postmarketos-qcom-sdm660, 7.2.15-sdm660) and device-xiaomi-lavender. Requires generic ARMv8.0-A cross-build of cheip-shell (devices/xiaomi-lavender/build/cross-shell-aarch64.sh; -mcpu=cortex-a55 causes SIGILL on Kryo 260) and mandatory 'fastboot erase dtbo' (Android dtbo fails ufdt overlay check against mainline DTB). Tested live on Global M1901F7G (Shenchao panel): cheip-shell runs on linuxkms-femtovg GPU at 1080x2340 @ 60 Hz with nt36672a-ts touch, USB networking (172.16.42.1 SSH + log.txt), 50.4 GB userdata rootfs + 2 GB zram, qcom-battery/pm660-charger, Wi-Fi scan (ath10k_snoc), and Bluetooth scan (BlueZ 5.88). ALSA card X7 + UCM HiFi (Earpiece, Mic, Headphones, Headset Mic; no Speaker route yet), IIO sensors (qcom-smgr-accel/gyro/mag/prox), haptics, and s2idle are present/partial and awaiting full verification."
 }

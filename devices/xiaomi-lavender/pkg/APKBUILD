@@ -1,7 +1,7 @@
 # Maintainer: ariefwijaya <ariefwijaya@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-lavender
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Cheip OS on the Xiaomi Redmi Note 7: screen backend, OpenRC setup, backlight permissions"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
