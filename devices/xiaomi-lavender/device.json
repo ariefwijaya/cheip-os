@@ -19,7 +19,8 @@
     "bluetooth",
     "vibration",
     "power-key",
-    "suspend"
+    "suspend",
+    "sensors"
   ],
   "missing": [
     "audio-speaker",
@@ -27,9 +28,8 @@
     "calls",
     "sms",
     "camera",
-    "sensors",
     "cpufreq"
   ],
   "install": "fastboot",
-  "notes": "SDM660 (Snapdragon 660, Kryo 260 ARMv8.0-A: bootloader leaves cpu0 and cpu5-7 (0xe1) ~35% faster than cpu1-4 (0x1e) without cpufreq), 4 GB RAM, Adreno 512, 1080x2340 LCD (Tianma, Shenchao, or BOE panel variants), eMMC + microSD. Uses upstream postmarketOS mainline kernel (linux-postmarketos-qcom-sdm660, 7.2.15-sdm660) and device-xiaomi-lavender. Requires generic ARMv8.0-A cross-build of cheip-shell with Skia OpenGL (devices/xiaomi-lavender/build/cross-sysroot-aarch64.sh + cross-shell-aarch64.sh; -mcpu=cortex-a55 causes SIGILL on Kryo 260) and mandatory 'fastboot erase dtbo' (Android dtbo fails ufdt overlay check against mainline DTB). Tested live on Global M1901F7G (Shenchao panel): cheip-shell renders onboarding and Home Screen cleanly at 1080x2340 @ 60 Hz with nt36672a-ts touch, USB networking (172.16.42.1 SSH + log.txt), 50.4 GB userdata rootfs + 2 GB zram, qcom-battery/pm660-charger, Wi-Fi scan (ath10k_snoc), Bluetooth scan (BlueZ 5.88), spmi_haptics vibration, ALSA UCM HiFi Earpiece playback and Mic capture (WSA881x loudspeaker needs DTS/driver work), and s2idle suspend + RTC wake (success 0->1, fail 0). shell.env pins the shell to the fast cpu0,5-7 cluster (taskset -p e1) and prefers linuxkms-skia-opengl (fallback linuxkms-femtovg / linuxkms-software), 60-lavender-gpu.rules holds 5000000.gpu min_freq at 370 MHz instead of idling at 19.2 MHz, and 50-lavender.conf uses asym (plughw:0,0 playback, plughw:0,1 capture). Modem QMI over qrtr://0 detects SIM slot 1 (usim, present), while ModemManager cycles on a dummy netdev without an IPA 2.6L data driver. cheip-device-xiaomi-lavender pulls in iio-sensor-proxy + iio-sensor-proxy-openrc (with Polkit rule shipped by cheip-shell) for next build verification."
+  "notes": "SDM660 (Snapdragon 660, Kryo 260 ARMv8.0-A: bootloader leaves cpu0 and cpu5-7 (0xe1) ~35% faster than cpu1-4 (0x1e) without cpufreq), 4 GB RAM, Adreno 512, 1080x2340 LCD (Tianma, Shenchao, or BOE panel variants), eMMC + microSD. Uses upstream postmarketOS mainline kernel (linux-postmarketos-qcom-sdm660, 7.2.15-sdm660) and device-xiaomi-lavender. Requires generic ARMv8.0-A cross-build of cheip-shell with Skia OpenGL (devices/xiaomi-lavender/build/cross-sysroot-aarch64.sh + cross-shell-aarch64.sh; -mcpu=cortex-a55 causes SIGILL on Kryo 260) and mandatory 'fastboot erase dtbo' (Android dtbo fails ufdt overlay check against mainline DTB). Tested live on Global M1901F7G (Shenchao panel): cheip-shell runs on linuxkms-skia-opengl GPU (60 Hz, FD_MESA_DEBUG=inorder, SLINT_SCALE_FACTOR=3, taskset -p e1 on cpu0,5-7, 5000000.gpu min_freq=588 MHz with 10 ms polling via 60-lavender-gpu.rules while runtime-PM suspends when idle) with crisp glyph rendering and responsive nt36672a-ts touch, USB networking (172.16.42.1 SSH + log.txt), 48.8 GB ext4 userdata rootfs + 2 GB zram, qcom-battery/pm660-charger, Wi-Fi scan (ath10k_snoc), Bluetooth scan (BlueZ 5.88), spmi_haptics vibration, ALSA UCM HiFi + 50-lavender.conf asym default PCM (aplay playback hw:0,0 and arecord capture hw:0,1 verified; WSA881x loudspeaker needs DTS/driver work), iio-sensor-proxy accelerometer (monitor-sensor live), lavender-rtc PM660 RTC delta persistence across reboots, and cheip-sleep s2idle suspend + RTC wake (success 0->1, fail 0). Modem QMI over qrtr://0 detects SIM slot 1 (usim, present), while ModemManager cycles on a dummy netdev without an IPA 2.6L data driver."
 }
