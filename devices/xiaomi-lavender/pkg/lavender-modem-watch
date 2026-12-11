@@ -75,6 +75,7 @@ ensure_sim_and_mode() {
 	if printf '%s\n' "$prefs" | grep -q "Mode preference:.*lte"; then
 		echo "$(date '+%F %T') forcing gsm|umts mode to avoid LTE IPA crash"
 		qmicli -pd qrtr://0 --dms-set-operating-mode=low-power >/dev/null 2>&1 || true
+		sleep 1
 		qmicli -pd qrtr://0 --nas-set-system-selection-preference='gsm|umts' >/dev/null 2>&1 || true
 	fi
 
@@ -105,6 +106,7 @@ while true; do
 	info=$(mmcli -m any -K 2>/dev/null)
 	state=$(printf '%s\n' "$info" | sed -n 's/^modem\.generic\.state  *: *//p')
 	power=$(printf '%s\n' "$info" | sed -n 's/^modem\.generic\.power-state  *: *//p')
+	modes=$(printf '%s\n' "$info" | sed -n 's/^modem\.generic\.current-modes  *: *//p')
 	if [ "$state" != "$last" ]; then
 		echo "$(date '+%F %T') modem: ${state:-not found}"
 		last=$state
@@ -125,8 +127,16 @@ while true; do
 					killall -TERM ModemManager 2>/dev/null || true
 				fi
 			fi
-		elif [ "$state" = disabled ]; then
-			mmcli -m any --enable
+		else
+			case "$modes" in
+				*4g*)
+					echo "$(date '+%F %T') locking ModemManager allowed modes to 2g|3g (was: $modes)"
+					mmcli -m any --set-allowed-modes='2g|3g' --set-preferred-mode='3g' >/dev/null 2>&1 || true
+					;;
+			esac
+			if [ "$state" = disabled ]; then
+				mmcli -m any --enable
+			fi
 		fi
 	fi
 	sleep 15

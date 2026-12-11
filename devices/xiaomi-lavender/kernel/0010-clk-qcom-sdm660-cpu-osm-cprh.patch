@@ -304,7 +304,7 @@ new file mode 100644
 index 000000000..31f447575
 --- /dev/null
 +++ b/drivers/clk/qcom/clk-cpu-osm-sdm660.c
-@@ -0,0 +1,1727 @@
+@@ -0,0 +1,1745 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * CPU clock/DVFS driver for the "OSM" (Operating State Manager) +
@@ -456,18 +456,26 @@ index 000000000..31f447575
 +#define CPR3_CPR_CTL_COUNT_MODE_SHIFT	6
 +#define CPR3_CPR_CTL_COUNT_REPEAT_SHIFT	9
 +
++#define CPR3_REG_GCNT(ro)		(0xA0 + 0x4 * (ro))
++#define CPR4_REG_CPR_TIMER_CLAMP	0x10
++#define CPR4_CPR_TIMER_CLAMP_THREAD_AGGREGATION_EN BIT(27)
 +#define CPR3_REG_CPR_TIMER_AUTO_CONT	0xC
 +#define CPR3_REG_CPR_STEP_QUOT		0x14
 +#define CPR4_REG_SAW_ERROR_STEP_LIMIT	0x7A4
 +#define CPR4_REG_MARGIN_TEMP_CORE_TIMERS 0x7A8
 +#define CPR4_REG_MARGIN_ADJ_CTL		0x7F8
++#define CPR4_MARGIN_ADJ_CTL_TIMER_SETTLE_VOLTAGE_EN BIT(3)
++#define CPR4_MARGIN_ADJ_CTL_HW_CLOSED_LOOP_ENABLE BIT(4)
 +#define CPR4_MARGIN_ADJ_CTL_PMIC_STEP_SIZE_SHIFT 12
 +#define CPR4_MARGIN_ADJ_CTL_MAX_NUM_CORES_SHIFT 22
++#define CPR4_MARGIN_ADJ_CTL_KV_MARGIN_ADJ_STEP_QUOT_SHIFT 26
 +#define CPR4_REG_MISC			0x700
 +#define CPR4_MISC_RESET_STEP_QUOT_LOOP_EN BIT(2)
 +#define CPR4_MISC_MARGIN_TABLE_ROW_SELECT_SHIFT 20
 +#define CPR3_REG_THRESH(t)		(0x808 + 0x440 * (t))
 +#define CPR3_REG_RO_MASK(t)		(0x80C + 0x440 * (t))
++#define CPR4_REG_CPR_MASK_THREAD(t)	(0x80C + 0x440 * (t))
++#define CPR4_CPR_MASK_THREAD_DISABLE_THREAD BIT(31)
 +
 +#define CPRH_REG_CORNER(c)		(0x3A00 + 0x4 * (c))
 +#define CPRH_CORNER_CPR_CL_DISABLE	BIT(29)
@@ -1464,14 +1472,24 @@ index 000000000..31f447575
 +		writel_relaxed(apm_reg, c->cprh_base + CPRH_REG_CORNER(c->apm_crossover_vc));
 +	}
 +
++	for (i = 0; i < 16; i++)
++		writel_relaxed(19U, c->cprh_base + CPR3_REG_GCNT(i));
++
 +	writel_relaxed((2U << 0) | (0U << 4) | (2U << 8) | (2U << 13),
 +		       c->cprh_base + CPR3_REG_THRESH(0));
 +	writel_relaxed(0xFFFFU, c->cprh_base + CPR3_REG_RO_MASK(0));
++	writel_relaxed(CPR4_CPR_TIMER_CLAMP_THREAD_AGGREGATION_EN,
++		       c->cprh_base + CPR4_REG_CPR_TIMER_CLAMP);
++	writel_relaxed(CPR4_CPR_MASK_THREAD_DISABLE_THREAD | 0xFFFFU,
++		       c->cprh_base + CPR4_REG_CPR_MASK_THREAD(1));
 +	writel_relaxed(CPR4_MISC_RESET_STEP_QUOT_LOOP_EN |
 +		       (4U << CPR4_MISC_MARGIN_TABLE_ROW_SELECT_SHIFT),
 +		       c->cprh_base + CPR4_REG_MISC);
-+	writel_relaxed((4U << CPR4_MARGIN_ADJ_CTL_PMIC_STEP_SIZE_SHIFT) |
-+		       (4U << CPR4_MARGIN_ADJ_CTL_MAX_NUM_CORES_SHIFT),
++	writel_relaxed(CPR4_MARGIN_ADJ_CTL_TIMER_SETTLE_VOLTAGE_EN |
++		       CPR4_MARGIN_ADJ_CTL_HW_CLOSED_LOOP_ENABLE |
++		       (4U << CPR4_MARGIN_ADJ_CTL_PMIC_STEP_SIZE_SHIFT) |
++		       (4U << CPR4_MARGIN_ADJ_CTL_MAX_NUM_CORES_SHIFT) |
++		       (12U << CPR4_MARGIN_ADJ_CTL_KV_MARGIN_ADJ_STEP_QUOT_SHIFT),
 +		       c->cprh_base + CPR4_REG_MARGIN_ADJ_CTL);
 +	writel_relaxed((1U << 0) | (1U << 5),
 +		       c->cprh_base + CPR4_REG_SAW_ERROR_STEP_LIMIT);
