@@ -35,7 +35,7 @@ diff -ruN a/arch/arm64/boot/dts/qcom/sdm660.dtsi b/arch/arm64/boot/dts/qcom/sdm6
  
 -		/* bins 157,146 -> bits 6,5 */
 -		/*opp-700000000 {
-+		/* bins 157,146,135 -> bits 6,5,4 (tested with RPMPD_VDDCX->VDDMX) */
++		/* bins 157,146 -> bits 6,5 (647 MHz is max supported on bin 135) */
 +		opp-700000000 {
  			opp-hz = /bits/ 64 <700000000>;
  			opp-level = <RPM_SMD_LEVEL_TURBO>;
@@ -43,7 +43,7 @@ diff -ruN a/arch/arm64/boot/dts/qcom/sdm660.dtsi b/arch/arm64/boot/dts/qcom/sdm6
 -			opp-supported-hw = <0x60>;
 -		};*/
 +			opp-peak-kBps = <7216000>;
-+			opp-supported-hw = <0x70>;
++			opp-supported-hw = <0x60>;
 +		};
  
  		/* bins 157,146,135 -> bits 6,5,4 */

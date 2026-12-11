@@ -157,7 +157,7 @@ while true; do
 				now=$(uptime_sec)
 				if [ $((now - last_reprobe)) -ge 30 ]; then
 					last_reprobe=$now
-					rc-service -s modemmanager start >/dev/null 2>&1 || true
+					pidof ModemManager >/dev/null 2>&1 || rc-service -s modemmanager start >/dev/null 2>&1 || true
 				fi
 			fi
 		else
