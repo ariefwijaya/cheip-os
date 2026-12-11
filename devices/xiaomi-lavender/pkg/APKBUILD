@@ -1,14 +1,14 @@
 # Maintainer: ariefwijaya <ariefwijaya@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-lavender
 pkgver=0.1.0
-pkgrel=14
+pkgrel=15
 pkgdesc="Cheip OS on the Xiaomi Redmi Note 7: screen, audio UCM, sleep, sensors, camera, modem, OpenRC setup"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
 license="GPL-3.0-or-later"
 depends="openrc cheip-shell postmarketos-ui-cheip alsa-ucm-conf alsa-utils iio-sensor-proxy iio-sensor-proxy-openrc libcamera libcamera-gstreamer libcamera-ipa"
 install="$pkgname.post-install $pkgname.post-upgrade"
-source="shell.env cheip-shell.confd 91-cheip-lavender.rules 60-lavender-gpu.rules 61-lavender-flash.rules 78-lavender-modem.rules 10-cheip-usb-ssh.conf lavender-usb-ssh.start 50-lavender.conf ucm2-HiFi.conf ucm2-lavender.conf lavender-audio.start lavender-jack lavender-jack.initd lavender-modem-watch lavender-modem.initd cheip-sleep cheip-location lavender-rtc lavender-rtc.initd s5kgm1.yaml ov13855.yaml"
+source="shell.env cheip-shell.confd 91-cheip-lavender.rules 60-lavender-gpu.rules 61-lavender-flash.rules 78-lavender-modem.rules 10-cheip-usb-ssh.conf lavender-usb-ssh.start 50-lavender.conf ucm2-HiFi.conf ucm2-lavender.conf lavender-audio.start lavender-jack lavender-jack.initd lavender-modem-watch lavender-modem.initd lavender-voice lavender-voice.initd cheip-sleep cheip-location lavender-rtc lavender-rtc.initd s5kgm1.yaml ov13855.yaml"
 options="!check"
 
 package() {
@@ -32,10 +32,13 @@ package() {
 	install -Dm644 "$srcdir"/78-lavender-modem.rules "$pkgdir"/usr/lib/udev/rules.d/78-lavender-modem.rules
 	install -Dm755 "$srcdir"/lavender-modem-watch "$pkgdir"/usr/libexec/cheip/lavender-modem-watch
 	install -Dm755 "$srcdir"/lavender-modem.initd "$pkgdir"/etc/init.d/lavender-modem
+	install -Dm755 "$srcdir"/lavender-voice "$pkgdir"/usr/libexec/cheip/lavender-voice
+	install -Dm755 "$srcdir"/lavender-voice.initd "$pkgdir"/etc/init.d/lavender-voice
 	install -Dm644 "$srcdir"/10-cheip-usb-ssh.conf "$pkgdir"/etc/ssh/sshd_config.d/10-cheip-usb-ssh.conf
 	install -Dm755 "$srcdir"/lavender-usb-ssh.start "$pkgdir"/etc/local.d/lavender-usb-ssh.start
 	mkdir -p "$pkgdir"/etc/runlevels/default
 	ln -sf /etc/init.d/lavender-modem "$pkgdir"/etc/runlevels/default/lavender-modem
+	ln -sf /etc/init.d/lavender-voice "$pkgdir"/etc/runlevels/default/lavender-voice
 	# Keep sshd reachable over USB during porting/maintenance instead of
 	# replacing port 22 with pubkey-only dropbear via cheip-remote.
 	install -Dm644 /dev/null "$pkgdir"/var/lib/cheip/remote-off

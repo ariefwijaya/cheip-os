@@ -3,11 +3,16 @@
 # it, and without mobile data nothing here would: no network, no SMS. Enable
 # it whenever it is ready, except in airplane mode (flag of cheip-airplane).
 # Ensure the real USIM slot (skipping Xiaomi's dummy 8999999999999999 ICCID) is
-# provisioned and force gsm|umts (SDM660 mainline lacks an IPA v2.6L driver, so
-# LTE Default EPS Bearer attachment crashes MPSS at ipa_util.c:1089).
+# provisioned. When rmnet_ipa0 (IPA v2.6L) is present, allow full 2g|3g|4g;
+# otherwise lock gsm|umts so LTE Default EPS Bearer does not crash MPSS at
+# ipa_util.c:1089.
 FLAG=/var/lib/cheip/airplane
 last=
 last_reprobe=0
+
+has_ipa_net() {
+	[ -e /sys/class/net/rmnet_ipa0 ] || ls -d /sys/class/net/rmnet_data* >/dev/null 2>&1
+}
 
 uptime_sec() {
 	awk '{print int($1)}' /proc/uptime 2>/dev/null || echo 0
@@ -64,12 +69,22 @@ ensure_sim_and_mode() {
 	qmicli --silent -pd qrtr://0 --dms-noop >/dev/null 2>&1 || return 1
 
 	prefs=$(qmicli -pd qrtr://0 --nas-get-system-selection-preference 2>/dev/null || true)
-	if [ -z "$prefs" ] || printf '%s\n' "$prefs" | grep -q "Mode preference:.*lte"; then
-		echo "$(date '+%F %T') forcing gsm|umts mode to avoid LTE IPA crash"
-		qmicli -pd qrtr://0 --dms-set-operating-mode=low-power >/dev/null 2>&1 || true
-		sleep 1
-		qmicli -pd qrtr://0 --nas-set-system-selection-preference='gsm|umts' >/dev/null 2>&1 || true
-		sleep 1
+	if has_ipa_net; then
+		if [ -z "$prefs" ] || ! printf '%s\n' "$prefs" | grep -q "Mode preference:.*lte"; then
+			echo "$(date '+%F %T') IPA net detected; restoring gsm|umts|lte mode"
+			qmicli -pd qrtr://0 --dms-set-operating-mode=low-power >/dev/null 2>&1 || true
+			sleep 1
+			qmicli -pd qrtr://0 --nas-set-system-selection-preference='gsm|umts|lte' >/dev/null 2>&1 || true
+			sleep 1
+		fi
+	else
+		if [ -z "$prefs" ] || printf '%s\n' "$prefs" | grep -q "Mode preference:.*lte"; then
+			echo "$(date '+%F %T') forcing gsm|umts mode to avoid LTE IPA crash"
+			qmicli -pd qrtr://0 --dms-set-operating-mode=low-power >/dev/null 2>&1 || true
+			sleep 1
+			qmicli -pd qrtr://0 --nas-set-system-selection-preference='gsm|umts' >/dev/null 2>&1 || true
+			sleep 1
+		fi
 	fi
 
 	slots=$(qmicli -pd qrtr://0 --uim-get-slot-status 2>/dev/null) || return 1
@@ -140,19 +155,35 @@ while true; do
 				fi
 			fi
 		else
-			case "$modes" in
-				*4g*)
-					echo "$(date '+%F %T') locking ModemManager allowed modes to 2g|3g (was: $modes)"
+			if has_ipa_net; then
+				case "$modes" in
+					*4g*) ;;
+					*)
+						if [ -n "$modes" ]; then
+							echo "$(date '+%F %T') IPA net active; allowing 2g|3g|4g (was: $modes)"
+							mmcli -m any --set-allowed-modes='2g|3g|4g' --set-preferred-mode='4g' >/dev/null 2>&1 || true
+						fi
+						;;
+				esac
+				if [ "$state" = disabled ]; then
+					mmcli -m any --enable >/dev/null 2>&1 || true
+					mmcli -m any --set-allowed-modes='2g|3g|4g' --set-preferred-mode='4g' >/dev/null 2>&1 || true
+				fi
+			else
+				case "$modes" in
+					*4g*)
+						echo "$(date '+%F %T') locking ModemManager allowed modes to 2g|3g (was: $modes)"
+						mmcli -m any --set-allowed-modes='2g|3g' --set-preferred-mode='3g' >/dev/null 2>&1 || true
+						;;
+				esac
+				if [ "$state" = disabled ]; then
+					mmcli -m any --enable >/dev/null 2>&1 || true
 					mmcli -m any --set-allowed-modes='2g|3g' --set-preferred-mode='3g' >/dev/null 2>&1 || true
-					;;
-			esac
-			if [ "$state" = disabled ]; then
-				mmcli -m any --enable >/dev/null 2>&1 || true
-				mmcli -m any --set-allowed-modes='2g|3g' --set-preferred-mode='3g' >/dev/null 2>&1 || true
+				fi
 			fi
 		fi
 	fi
-	if [ ! -e "$FLAG" ] && { [ "$state" != registered ] || printf '%s\n' "$modes" | grep -q '4g'; }; then
+	if [ ! -e "$FLAG" ] && { [ "$state" != registered ] || { ! has_ipa_net && printf '%s\n' "$modes" | grep -q '4g'; }; }; then
 		sleep 3
 	else
 		sleep 15

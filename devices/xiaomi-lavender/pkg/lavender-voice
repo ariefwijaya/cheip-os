@@ -1,0 +1,59 @@
+#!/bin/sh
+# Watch ModemManager calls and keep CS-Voice ALSA routing + PCM hold active
+# during dialing/active voice calls on Redmi Note 7 (q6voice + pm660l_codec).
+VOICE_PID=
+CARD="Xiaomi Redmi Note 7"
+
+find_cs_voice_dev() {
+	awk -F'[: -]+' '/CS-Voice/ { print "hw:" int($1) "," int($2); exit }' /proc/asound/pcm 2>/dev/null
+}
+
+start_voice() {
+	dev=$(find_cs_voice_dev)
+	[ -n "$dev" ] || return 0
+	echo "$(date '+%F %T') starting CS-Voice audio on $dev"
+	amixer -q -c "$CARD" -s <<'EOF' 2>/dev/null || true
+cset name='LPI_MI2S_RX_0 Voice Mixer CS-Voice' 1
+cset name='CS-Voice Capture Mixer LPI_MI2S_TX_3' 1
+cset name='Digital RX1 MIX1 INP1' RX1
+cset name='EAR_S' 1
+cset name='Digital CIC1 MUX' AMIC
+cset name='Digital DEC1 MUX' ADC1
+cset name='ADC1 Volume' 3
+cset name='Digital TX1 Digital Volume' 96
+EOF
+	if [ -x /usr/libexec/cheip-voice ] && { [ -z "$VOICE_PID" ] || ! kill -0 "$VOICE_PID" 2>/dev/null; }; then
+		/usr/libexec/cheip-voice "$dev" >/dev/null 2>&1 &
+		VOICE_PID=$!
+	fi
+}
+
+stop_voice() {
+	if [ -n "$VOICE_PID" ]; then
+		echo "$(date '+%F %T') stopping CS-Voice audio (pid=$VOICE_PID)"
+		kill "$VOICE_PID" 2>/dev/null || true
+		wait "$VOICE_PID" 2>/dev/null || true
+		VOICE_PID=
+		amixer -q -c "$CARD" cset name='EAR_S' 0 2>/dev/null || true
+	fi
+}
+
+trap 'stop_voice; exit 0' INT TERM
+
+while true; do
+	calls=$(mmcli -m any --voice-list-calls 2>/dev/null || true)
+	active=0
+	for c in $(printf '%s\n' "$calls" | grep -o '/org/freedesktop/ModemManager1/Call/[0-9]*'); do
+		st=$(mmcli -o "$c" -K 2>/dev/null | sed -n 's/^call\.properties\.state  *: *//p')
+		case "$st" in
+			dialing|ringing-out|active) active=1; break ;;
+		esac
+	done
+	if [ "$active" = 1 ]; then
+		start_voice
+		sleep 2
+	else
+		stop_voice
+		sleep 5
+	fi
+done

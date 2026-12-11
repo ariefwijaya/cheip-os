@@ -18,11 +18,23 @@ depend() {
 
 # Before ModemManager starts, so that it finds the port in its first scan
 start_pre() {
-	[ -e /sys/class/net/mmstub0 ] || ip link add mmstub0 type dummy || return 1
-	udevadm settle -t 5 || true
+	modprobe -q ipa || true
+	modprobe -q q6voice-dai || true
+	modprobe -q qcom_qseecom_mobile || true
 	if [ ! -e /var/lib/cheip/airplane ]; then
 		/usr/libexec/cheip/lavender-modem-watch --once >> /var/log/lavender-modem.log 2>&1 || true
 	fi
+	i=0
+	while [ "$i" -lt 5 ] && [ ! -e /sys/class/net/rmnet_ipa0 ]; do
+		sleep 1
+		i=$((i + 1))
+	done
+	if [ -e /sys/class/net/rmnet_ipa0 ]; then
+		[ -e /sys/class/net/mmstub0 ] && ip link del mmstub0 2>/dev/null || true
+	elif [ ! -e /sys/class/net/mmstub0 ]; then
+		ip link add mmstub0 type dummy || return 1
+	fi
+	udevadm settle -t 5 || true
 }
 
 stop_post() {
