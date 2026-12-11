@@ -32,9 +32,16 @@ for stream in (0, 1):  # 0 = playback (downlink), 1 = capture (uplink)
     if not configured:
         print(f"voice-hold: set_params stream={stream} err={err}", file=sys.stderr, flush=True)
     perr = asound.snd_pcm_prepare(h)
-    serr = asound.snd_pcm_start(h)
-    if serr != 0:
-        print(f"voice-hold: prepare={perr} start={serr} stream={stream}", file=sys.stderr, flush=True)
+    if perr != 0:
+        print(f"voice-hold: prepare={perr} stream={stream}", file=sys.stderr, flush=True)
+    # q6voice-dai triggers MVM/CVP/CVS start on snd_pcm_open() once both
+    # streams are open (started == 3); host ring buffers carry no PCM frames, so
+    # snd_pcm_start(-EPIPE) only fails on an empty playback queue. Only start
+    # capture explicitly.
+    if stream == 1:
+        serr = asound.snd_pcm_start(h)
+        if serr != 0:
+            print(f"voice-hold: start={serr} stream={stream}", file=sys.stderr, flush=True)
     held.append(h)
 
 if not held:
