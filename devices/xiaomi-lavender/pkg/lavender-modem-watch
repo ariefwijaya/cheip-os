@@ -135,9 +135,14 @@ while true; do
 					;;
 			esac
 			if [ "$state" = disabled ]; then
-				mmcli -m any --enable
+				mmcli -m any --enable >/dev/null 2>&1 || true
+				mmcli -m any --set-allowed-modes='2g|3g' --set-preferred-mode='3g' >/dev/null 2>&1 || true
 			fi
 		fi
 	fi
-	sleep 15
+	if [ ! -e "$FLAG" ] && { [ "$state" != registered ] || printf '%s\n' "$modes" | grep -q '4g'; }; then
+		sleep 3
+	else
+		sleep 15
+	fi
 done

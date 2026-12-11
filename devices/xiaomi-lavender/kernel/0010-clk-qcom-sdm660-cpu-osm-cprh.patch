@@ -172,10 +172,13 @@ index 70505591f..b06dfb99b 100644
 +		      <0x00784130 0x8>,		/* perfcl_efuse (QFPROM) */
 +		      <0x179c8000 0x4000>,	/* pwrcl_cprh */
 +		      <0x179c4000 0x4000>,	/* perfcl_cprh */
-+		      <0x00784000 0x1000>;	/* cprh_fuse (QFPROM) */
++		      <0x00784000 0x1000>,	/* cprh_fuse (QFPROM) */
++		      <0x17912000 0x1000>,	/* pwrcl_saw (L2 SAW4 v4.1) */
++		      <0x17812000 0x1000>;	/* perfcl_saw (L2 SAW4 v4.1) */
 +		reg-names = "osm", "pwrcl_pll", "perfcl_pll",
 +			    "apcs_common", "pwrcl_efuse", "perfcl_efuse",
-+			    "pwrcl_cprh", "perfcl_cprh", "cprh_fuse";
++			    "pwrcl_cprh", "perfcl_cprh", "cprh_fuse",
++			    "pwrcl_saw", "perfcl_saw";
 +
 +		clocks = <&gcc HMSS_GPLL0_CLK_SRC>,
 +			 <&gcc GCC_HMSS_RBCPR_CLK>;
@@ -474,8 +477,13 @@ index 000000000..31f447575
 +#define CPR4_MISC_MARGIN_TABLE_ROW_SELECT_SHIFT 20
 +#define CPR3_REG_THRESH(t)		(0x808 + 0x440 * (t))
 +#define CPR3_REG_RO_MASK(t)		(0x80C + 0x440 * (t))
-+#define CPR4_REG_CPR_MASK_THREAD(t)	(0x80C + 0x440 * (t))
-+#define CPR4_CPR_MASK_THREAD_DISABLE_THREAD BIT(31)
++
++#define SAW4_REG_AVS_CTL		0x904
++#define SAW4_REG_AVS_LIMIT		0x908
++#define SAW4_REG_PMIC_STS		0xC18
++#define SAW4_REG_VERSION		0xFD0
++#define SDM660_SAW4_AVS_CTL_VAL		0x01010031
++#define SDM660_SAW4_AVS_LIMIT_VAL	0x04580458
 +
 +#define CPRH_REG_CORNER(c)		(0x3A00 + 0x4 * (c))
 +#define CPRH_CORNER_CPR_CL_DISABLE	BIT(29)
@@ -555,6 +563,7 @@ index 000000000..31f447575
 +	void __iomem *base;
 +	phys_addr_t base_phys;
 +	void __iomem *cprh_base;
++	void __iomem *saw_base;
 +	unsigned int cluster_num;
 +	const char *name;
 +
@@ -1432,6 +1441,30 @@ index 000000000..31f447575
 +	/* Dedicated APM crossover corner sits right after the functional corners */
 +	c->apm_crossover_vc = cfg->num_corners;
 +
++	/* Initialize L2 SAW4 v4.1 AVS so CPRh voltage requests reach PMIC */
++	c->saw_base = NULL;
++	if (platform_get_resource_byname(pdev, IORESOURCE_MEM,
++					 c->cluster_num ? "perfcl_saw" : "pwrcl_saw")) {
++		c->saw_base = devm_platform_ioremap_resource_byname(pdev,
++				c->cluster_num ? "perfcl_saw" : "pwrcl_saw");
++		if (IS_ERR(c->saw_base)) {
++			c->saw_base = NULL;
++		} else {
++			writel_relaxed(SDM660_SAW4_AVS_LIMIT_VAL,
++				       c->saw_base + SAW4_REG_AVS_LIMIT);
++			wmb();
++			writel_relaxed(SDM660_SAW4_AVS_CTL_VAL,
++				       c->saw_base + SAW4_REG_AVS_CTL);
++			wmb();
++			dev_info(&pdev->dev,
++				 "%s: SAW4 ver=0x%08x avs_ctl=0x%08x avs_lim=0x%08x\n",
++				 c->name,
++				 readl_relaxed(c->saw_base + SAW4_REG_VERSION),
++				 readl_relaxed(c->saw_base + SAW4_REG_AVS_CTL),
++				 readl_relaxed(c->saw_base + SAW4_REG_AVS_LIMIT));
++		}
++	}
++
 +	/* Disable CPR sensing loop before programming corners & timers */
 +	writel_relaxed(0, c->cprh_base + CPR3_REG_CPR_CTL);
 +	wmb();
@@ -1480,8 +1513,6 @@ index 000000000..31f447575
 +	writel_relaxed(0xFFFFU, c->cprh_base + CPR3_REG_RO_MASK(0));
 +	writel_relaxed(CPR4_CPR_TIMER_CLAMP_THREAD_AGGREGATION_EN,
 +		       c->cprh_base + CPR4_REG_CPR_TIMER_CLAMP);
-+	writel_relaxed(CPR4_CPR_MASK_THREAD_DISABLE_THREAD | 0xFFFFU,
-+		       c->cprh_base + CPR4_REG_CPR_MASK_THREAD(1));
 +	writel_relaxed(CPR4_MISC_RESET_STEP_QUOT_LOOP_EN |
 +		       (4U << CPR4_MISC_MARGIN_TABLE_ROW_SELECT_SHIFT),
 +		       c->cprh_base + CPR4_REG_MISC);
@@ -1866,8 +1897,9 @@ index 000000000..31f447575
 +			if (c->cprh_base)
 +				cprh_sts = readl_relaxed(c->cprh_base + CPRH_REG_STATUS);
 +			dev_info(&pdev->dev,
-+				 "%s: enabled rate=%u Hz cyc_2ms=%u cprh_sts=0x%08x pstate=0x%08x pc=0x%08x\n",
++				 "%s: enabled rate=%u Hz cyc_2ms=%u cprh_sts=0x%08x saw4_sts=0x%08x pstate=0x%08x pc=0x%08x\n",
 +				 c->name, boot_rate, cyc1 - cyc0, cprh_sts,
++				 c->saw_base ? readl_relaxed(c->saw_base + SAW4_REG_PMIC_STS) : 0,
 +				 osm_read(c, WDOG_DOMAIN_PSTATE_STATUS),
 +				 osm_read(c, WDOG_PROGRAM_COUNTER));
 +		}
