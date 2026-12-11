@@ -2200,24 +2200,32 @@ fn capture_app(ui: &AppWindow) {
         }
     };
     let (w, h) = (buf.width() as usize, buf.height() as usize);
-    if w < 3 || h < 3 {
+    if w < 2 || h < 2 {
         return;
     }
-    // Downscale and inspect off the UI thread so touch input does not stall.
+    // Box-filter downscale (2x2 average to 1/2 native) off the UI thread so
+    // zoomed-out recents cards stay HD without stalling touch input.
     let raw: Vec<u8> = buf.as_bytes().to_vec();
     crate::bg(move || {
-        let (tw, th) = (w / 3, h / 3);
+        let (tw, th) = (w / 2, h / 2);
         let mut rgba = vec![255u8; tw * th * 4];
+        let stride = w * 4;
         let mut lit = 0usize;
         for y in 0..th {
-            let row = (y * 3) * w * 4;
+            let r0 = (y * 2) * stride;
+            let r1 = r0 + stride;
             let drow = y * tw * 4;
             for x in 0..tw {
-                let s = row + x * 12;
+                let s0 = r0 + x * 8;
+                let s1 = r1 + x * 8;
                 let d = drow + x * 4;
-                rgba[d] = raw[s];
-                rgba[d + 1] = raw[s + 1];
-                rgba[d + 2] = raw[s + 2];
+                for c in 0..3 {
+                    let sum = raw[s0 + c] as u16
+                        + raw[s0 + 4 + c] as u16
+                        + raw[s1 + c] as u16
+                        + raw[s1 + 4 + c] as u16;
+                    rgba[d + c] = ((sum + 2) >> 2) as u8;
+                }
             }
         }
         let mut idx = 0usize;
@@ -3895,6 +3903,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                     ui.global::<Shell>().set_powering(how.into());
                 }
                 std::thread::spawn(move || { sys::helper(&["power", how]); });
+            }
+            "screenshot" => {
+                // Wait briefly for the dimmed power-menu overlay to clear before snapping.
+                slint::Timer::single_shot(std::time::Duration::from_millis(220), || {
+                    if let Some(ui) = ui_handle() {
+                        take_screenshot(&ui);
+                    }
+                });
             }
             _ => on_key(crate::keys::Key::Power),
         }
