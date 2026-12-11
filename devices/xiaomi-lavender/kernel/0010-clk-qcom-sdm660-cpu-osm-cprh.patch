@@ -158,7 +158,7 @@ index 70505591f..b06dfb99b 100644
  };
  
  &gcc {
-@@ -308,6 +387,115 @@ &mmcc {
+@@ -308,6 +387,118 @@ &mmcc {
  };
  
  &soc {
@@ -307,7 +307,7 @@ new file mode 100644
 index 000000000..31f447575
 --- /dev/null
 +++ b/drivers/clk/qcom/clk-cpu-osm-sdm660.c
-@@ -0,0 +1,1745 @@
+@@ -0,0 +1,1774 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * CPU clock/DVFS driver for the "OSM" (Operating State Manager) +
