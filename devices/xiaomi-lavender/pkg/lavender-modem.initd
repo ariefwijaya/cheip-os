@@ -21,6 +21,12 @@ start_pre() {
 	modprobe -q ipa || true
 	modprobe -q q6voice-dai || true
 	modprobe -q qcom_qseecom_mobile || true
+	# Expose TrustZone fingerprint TA (fpctzapp.*) from modem image if present
+	for f in /run/msm-firmware-loader/mnt/modem/image/fpctzapp.*; do
+		[ -e "$f" ] || continue
+		dst="/lib/firmware/$(basename "$f")"
+		[ -e "$dst" ] || ln -sf "$f" "$dst" 2>/dev/null || true
+	done
 	if [ ! -e /var/lib/cheip/airplane ]; then
 		/usr/libexec/cheip/lavender-modem-watch --once >> /var/log/lavender-modem.log 2>&1 || true
 	fi

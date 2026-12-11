@@ -153,6 +153,12 @@ while true; do
 					last_reprobe=$now
 					killall -TERM ModemManager 2>/dev/null || true
 				fi
+			elif [ -z "$state" ] && [ -e /sys/class/net/rmnet_ipa0 ]; then
+				now=$(uptime_sec)
+				if [ $((now - last_reprobe)) -ge 30 ]; then
+					last_reprobe=$now
+					rc-service -s modemmanager start >/dev/null 2>&1 || true
+				fi
 			fi
 		else
 			if has_ipa_net; then

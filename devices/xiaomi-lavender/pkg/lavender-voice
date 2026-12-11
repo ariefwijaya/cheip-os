@@ -2,7 +2,7 @@
 # Watch ModemManager calls and keep CS-Voice ALSA routing + PCM hold active
 # during dialing/active voice calls on Redmi Note 7 (q6voice + pm660l_codec).
 VOICE_PID=
-CARD="Xiaomi Redmi Note 7"
+CARD=0
 
 find_cs_voice_dev() {
 	awk -F'[: -]+' '/CS-Voice/ { print "hw:" int($1) "," int($2); exit }' /proc/asound/pcm 2>/dev/null

@@ -17,8 +17,8 @@ fi
 	alsaucm -c "Xiaomi Redmi Note 7" set _boot "" || true
 	alsaucm -c "Xiaomi Redmi Note 7" set _verb HiFi set _enadev Speaker set _enadev Mic || \
 		alsaucm -c "Xiaomi Redmi Note 7" set _verb HiFi set _enadev Earpiece set _enadev Mic
-	amixer -c "Xiaomi Redmi Note 7" cset name='LPI_MI2S_RX_0 Voice Mixer CS-Voice' 1 || true
-	amixer -c "Xiaomi Redmi Note 7" cset name='CS-Voice Capture Mixer LPI_MI2S_TX_3' 1 || true
+	amixer -c 0 cset name='LPI_MI2S_RX_0 Voice Mixer CS-Voice' 1 || true
+	amixer -c 0 cset name='CS-Voice Capture Mixer LPI_MI2S_TX_3' 1 || true
 } > /var/log/cheip-lavender-audio.txt 2>&1
 touch /run/lavender-audio-ready
 exit 0

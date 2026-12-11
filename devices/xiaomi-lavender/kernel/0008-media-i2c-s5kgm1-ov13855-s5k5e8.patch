@@ -130,7 +130,7 @@ index 000000000..c48810505
 +#define OV13855_AGAIN_MIN			0x80
 +#define OV13855_AGAIN_MAX			0x7c0
 +#define OV13855_AGAIN_STEP			1
-+#define OV13855_AGAIN_DEFAULT		0x100
++#define OV13855_AGAIN_DEFAULT		0x80
 +
 +#define OV13855_REG_VTS			CCI_REG16(0x380e)
 +#define OV13855_VTS_MAX			0xffff
@@ -511,8 +511,8 @@ index 000000000..c48810505
 +		.height = 3136,
 +		.hts = 4621,
 +		.vts = 3214,
-+		.vts_def = 9625,
-+		.exposure = 1607,
++		.vts_def = 4812,
++		.exposure = 2400,
 +		.link_freq_index = 0,
 +		.pixel_rate = 444800000ULL,
 +		.regs = ov13855_4224x3136_regs,
@@ -523,8 +523,8 @@ index 000000000..c48810505
 +		.height = 1568,
 +		.hts = 2294,
 +		.vts = 3214,
-+		.vts_def = 9625,
-+		.exposure = 1607,
++		.vts_def = 3600,
++		.exposure = 1800,
 +		.link_freq_index = 1,
 +		.pixel_rate = 220800000ULL,
 +		.regs = ov13855_2112x1568_regs,
@@ -2214,7 +2214,7 @@ index 000000000..51ed03ba5
 +#define S5KGM1_AGAIN_MIN			0x20
 +#define S5KGM1_AGAIN_MAX			0x200
 +#define S5KGM1_AGAIN_STEP			1
-+#define S5KGM1_AGAIN_DEFAULT		0x40
++#define S5KGM1_AGAIN_DEFAULT		0x20
 +
 +#define S5KGM1_REG_VTS			CCI_REG16(0x0340)
 +#define S5KGM1_VTS_MAX			0xffff
@@ -3274,8 +3274,8 @@ index 000000000..51ed03ba5
 +		.height = 3000,
 +		.hts = 4803,
 +		.vts = 3210,
-+		.vts_def = 9600,
-+		.exposure = 1605,
++		.vts_def = 4800,
++		.exposure = 2400,
 +		.link_freq_index = 0,
 +		.pixel_rate = 460800000ULL,
 +		.regs = s5kgm1_4000x3000_regs,
@@ -3286,8 +3286,8 @@ index 000000000..51ed03ba5
 +		.height = 1500,
 +		.hts = 4803,
 +		.vts = 3196,
-+		.vts_def = 9600,
-+		.exposure = 1598,
++		.vts_def = 3600,
++		.exposure = 1800,
 +		.link_freq_index = 0,
 +		.pixel_rate = 460800000ULL,
 +		.regs = s5kgm1_2000x1500_regs,
