@@ -10,21 +10,22 @@ Status: `port` — boots into Cheip OS (`linux-postmarketos-qcom-sdm660` `7.2.15
 
 | Subsystem | Status | Notes |
 |---|---|---|
-| **Display & GPU** | Working | `1080×2340` @ 60 Hz, Adreno 512 DRM/KMS (`linuxkms-skia-opengl` with `linuxkms-femtovg` fallback, `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, GPU floor 588 MHz when active via `60-lavender-gpu.rules`); onboarding + Home Screen verified |
+| **Display & GPU** | Working | `1080×2340` @ 60 Hz, Adreno 512 DRM/KMS (`linuxkms-skia-opengl` with `linuxkms-femtovg` fallback, `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, GPU floor 588 MHz via `60-lavender-gpu.rules`); all 8 CPU cores unlocked (`cpufreq` active, mask `ff`), `~240 MB` RAM used |
 | **Touchscreen** | Working | `nt36672a-ts` (`/dev/input/event3`) delivering live `libinput` events to `cheip-shell` |
-| **USB Networking / SSH** | Working | Cheip OS composite gadget (`172.16.42.1`), `sshd` + `http://172.16.42.1/log.txt` |
+| **USB Networking / SSH** | Working | Cheip OS composite gadget (`172.16.42.1`), USB-only `sshd` (`172.16.42.1:22`, `10-cheip-usb-ssh.conf` + `lavender-usb-ssh.start`) + `http://172.16.42.1/log.txt` |
 | **Storage & Swap** | Working | 48.8G (`df -h`) ext4 rootfs on `userdata` + 2 GB `zram0` (lz4) |
 | **Battery & Charging** | Working | `qcom-battery` + `pm660-charger` reporting level, voltage, current, and USB online state |
-| **Wi-Fi (`wlan0`)** | Working | `ath10k_snoc` (`wcn3990`) active, scanning WPA2/WPA3 networks via `nmcli` |
+| **Wi-Fi (`wlan0`)** | Working | `ath10k_snoc` (`wcn3990`) active with kernel patches `0003`/`0004`, scanning 2.4/5 GHz WPA2/WPA3 networks via `nmcli` |
 | **Bluetooth (`hci0`)** | Working | BlueZ `5.88` powered on, scanning nearby BLE/classic devices |
 | **Haptics & Power Key** | Working | `spmi_haptics` (`EVIOCSFF` rumble verified) and `pm8941_pwrkey` (`KEY_POWER` verified) |
 | **Suspend (`s2idle`)** | Working | `echo freeze > /sys/power/state` + RTC wakealarm verified (`success` 0→1, `fail` 0); `cheip-sleep` packaged |
-| **Audio** | Working | ALSA card `0: X7` (`MAX98937` rev `0x43` loudspeaker via `PRI_MI2S_RX` + UCM2 `HiFi` `Speaker`/`Earpiece`/`Mic` + `50-lavender.conf` `asym` default `aplay`/`arecord`, plus `lavender-jack` 3.5 mm auto-switch) |
+| **Audio** | Working | ALSA card `0: X7` (`MAX98937` rev `0x43` loudspeaker via `PRI_MI2S_RX` + UCM2 `HiFi` `Speaker`/`Earpiece`/`Mic` + `50-lavender.conf` `asym` default `aplay`/`arecord` verified, plus `lavender-jack` 3.5 mm auto-switch) |
 | **Flashlight** | Working | `pm660l_flash` `/sys/class/leds/white:flash` + `61-lavender-flash.rules` verified as non-root `cheip` |
 | **GPS** | Working | `cheip-location` QMI LOC over QRTR (`GPS lock: none`, 6 QZSS satellites heard indoors up to `32.1 dB-Hz`) |
 | **Sensors** | Working | `iio-sensor-proxy` active with Polkit access for `wheel`; live accelerometer tilt readings verified via `monitor-sensor` |
-| **Modem / Calls / SMS** | Partial / Missing | `qmicli -d qrtr://0` detects SIM slot 1 (`usim`, `present`), but `ModemManager` cycles without an IPA 2.6L data driver; calls & SMS not working |
-| **Camera / `cpufreq`** | Missing | No `/dev/media*` yet; `sdm660-mainline#239` CPU OSM driver did not scale physical SDM660 core clocks in testing (missing CPRh/FSM init), so `shell.env` pins shell to fast cores `0,5-7` (`taskset -p e1`) |
+| **CPU Frequency (`cpufreq`)** | Working | True physical scaling (`0010-clk-qcom-sdm660-cpu-osm-cprh.patch` via TZ SCM + Open-Loop CPRh + L2 SAW4 v4.1): Silver `300–1843.2 MHz` (`612–900 mV`) and Gold `300–2208.0 MHz` (`920–940 mV`) under `schedutil` |
+| **Camera (Rear)** | Working | `s5kgm1` rear camera over CAMSS + `libcamera` softISP (`s5kgm1.yaml`/`ov13855.yaml`), neutral `1280×960` portrait capture verified via PyGst `libcamerasrc` |
+| **Modem / Calls / SMS** | Partial | Real USIM slot selection + cold-boot `2G/3G` registration verified (`IND TELKOMSEL`, 0 `ipa_util` crashes via `lavender-modem`); voice calls & SMS not yet live-tested, 4G LTE / mobile data needs mainline IPA v2.6L driver |
 
 ## Display Panel Variants
 
@@ -65,14 +66,17 @@ Back to Android: boot into fastboot (`Volume Down + Power`) and flash the stock 
 - [`build/cross-sysroot-aarch64.sh`](build/cross-sysroot-aarch64.sh): Alpine edge `aarch64` sysroot builder with `g++`, `freetype-dev`, and `aarch64-unknown-linux-musl` C++ symlinks for `skia-bindings`.
 - [`build/cross-shell-aarch64.sh`](build/cross-shell-aarch64.sh): generic ARMv8.0-A cross-build script for `cheip-shell` (`device-skia`) on SDM660.
 - [`build/prepare-kernel.sh`](build/prepare-kernel.sh): applies `kernel/*.patch` and `kernel/config-additions` onto `linux-postmarketos-qcom-sdm660` during image builds.
-- [`kernel/`](kernel): mainline kernel patches (`0001-lavender-add-max98937-speaker.patch`, `0002-arm64-dts-qcom-xiaomi-lavender-enable-flash-led.patch`) and `config-additions`.
+- [`kernel/`](kernel): mainline kernel patches `0001`–`0010` (`MAX98937` speaker, `pm660l_flash` LED, `ath10k_snoc` WCN3990 fixes, CAMSS + `s5kgm1`/`ov13855`/`s5k5e8` cameras, SDM660 CPU OSM + CPRh + SAW4 v4.1 `cpufreq`) and `config-additions`.
 - [`pkg/`](pkg): the `cheip-device-xiaomi-lavender` package:
-  - `APKBUILD`: depends on `openrc` and `iio-sensor-proxy(-openrc)`, and installs `/var/lib/cheip/remote-off`.
-  - `shell.env`: pins the shell to fast bootloader-clocked cores `0,5-7` (`taskset -p e1`), sets `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, and `linuxkms-skia-opengl` / `linuxkms-femtovg` / `linuxkms-software` selection.
+  - `APKBUILD`: depends on `openrc`, `libcamera(-gstreamer/-ipa)`, `iio-sensor-proxy(-openrc)`, and installs `/var/lib/cheip/remote-off`.
+  - `shell.env`: unlocks all 8 cores once `cpufreq` is active (`taskset -p e1` fallback only if absent), sets `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, and `linuxkms-skia-opengl` / `linuxkms-femtovg` / `linuxkms-software` selection.
   - `cheip-shell.confd`: runs the shell as user `cheip`.
   - `91-cheip-lavender.rules`: grants the `video` group write access to backlight `bl_power`.
   - `60-lavender-gpu.rules`: keeps active Adreno 512 `5000000.gpu` `min_freq` at `588000000` (588 MHz, `polling_interval=10`) while runtime PM suspends when idle.
   - `61-lavender-flash.rules`: grants the `video` group write access to `/sys/class/leds/white:flash*` for torch/flash control.
+  - `78-lavender-modem.rules`, `lavender-modem-watch`, `lavender-modem.initd`: creates `mmstub0`, skips Xiaomi dummy ICCID `8999999999999999`, provisions real USIM slot, and locks `gsm|umts` before `ModemManager` starts so LTE does not trigger `ipa_util.c:1089`.
+  - `10-cheip-usb-ssh.conf`, `lavender-usb-ssh.start`: restricts `sshd` to `172.16.42.1:22` and starts it reliably on USB gadget bring-up.
+  - `s5kgm1.yaml`, `ov13855.yaml`: `libcamera` softISP color/CCM tuning profiles for the rear sensors.
   - `50-lavender.conf` + `ucm2-HiFi.conf` + `ucm2-lavender.conf` + `lavender-audio.start`: sets ALSA default `asym` (`plughw:0,0` playback, `plughw:0,1` capture) and initializes UCM2 `HiFi` (`Speaker` `MAX98937`, `Earpiece`, `Mic`).
   - `lavender-jack` + `lavender-jack.initd`: watches the 3.5 mm headset jack and switches audio playback/mic and gain automatically.
   - `cheip-location`: QRTR QMI DMS/LOC GPS location helper.
