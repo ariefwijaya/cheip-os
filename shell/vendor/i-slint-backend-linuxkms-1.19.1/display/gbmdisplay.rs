@@ -94,7 +94,7 @@ impl super::Presenter for GbmDisplay {
             }
         };
 
-        self.drm_output.present(front_buffer, fb)
+        self.drm_output.present_or_queue(front_buffer, fb)
     }
 }
 

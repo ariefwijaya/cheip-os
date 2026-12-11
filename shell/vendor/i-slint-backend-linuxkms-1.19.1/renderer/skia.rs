@@ -181,14 +181,6 @@ impl SkiaRendererAdapter {
             _drm_output: None,
         });
 
-        renderer.renderer.set_pre_present_callback(Some(Box::new({
-            move || {
-                // Make sure the in-flight font-buffer from the previous swap_buffers call has been
-                // posted to the screen.
-                display.drm_output.wait_for_page_flip();
-            }
-        })));
-
         eprintln!("Using Skia OpenGL renderer");
 
         Ok(renderer)
@@ -329,7 +321,7 @@ impl crate::fullscreenwindowadapter::FullscreenRenderer for SkiaRendererAdapter 
     fn is_flip_pending(&self) -> bool {
         #[cfg(feature = "renderer-skia-opengl")]
         if let Some(d) = self.gbm_display.as_ref() {
-            return d.drm_output.is_waiting_for_page_flip();
+            return d.drm_output.is_waiting_for_page_flip() && d.drm_output.has_pending_present();
         }
         false
     }
