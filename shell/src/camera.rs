@@ -11,6 +11,43 @@
 //! ~/Videos.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// Current digital zoom percentage (100 = 1x, 200 = 2x, 400 = 4x)
+static ZOOM_PCT: AtomicU32 = AtomicU32::new(100);
+
+pub fn set_zoom(pct: u32) {
+    ZOOM_PCT.store(pct.clamp(100, 400), Ordering::Relaxed);
+}
+
+pub fn zoom() -> u32 {
+    ZOOM_PCT.load(Ordering::Relaxed)
+}
+
+/// Center-crop RGBA buffer by `zoom_pct` percent (>= 100) for crisp digital zoom
+pub fn apply_zoom_rgba(w: u32, h: u32, rgba: Vec<u8>, zoom_pct: u32) -> (u32, u32, Vec<u8>) {
+    if zoom_pct <= 100 || w < 8 || h < 8 {
+        return (w, h, rgba);
+    }
+    let nw = ((w * 100 / zoom_pct) & !1).max(2);
+    let nh = ((h * 100 / zoom_pct) & !1).max(2);
+    if nw >= w || nh >= h {
+        return (w, h, rgba);
+    }
+    let x0 = ((w - nw) / 2) as usize;
+    let y0 = ((h - nh) / 2) as usize;
+    let src_stride = w as usize * 4;
+    let dst_stride = nw as usize * 4;
+    let mut out = vec![0u8; dst_stride * nh as usize];
+    for y in 0..nh as usize {
+        let s = (y0 + y) * src_stride + x0 * 4;
+        let d = y * dst_stride;
+        if let Some(slice) = rgba.get(s..s + dst_stride) {
+            out[d..d + dst_stride].copy_from_slice(slice);
+        }
+    }
+    (nw, nh, out)
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CamInfo {
@@ -274,7 +311,8 @@ mod real {
                 .new_sample(move |s| {
                     let sample = s.pull_sample().map_err(|_| gst::FlowError::Eos)?;
                     if let Some((w, h, data)) = media::sample_rgba(&sample) {
-                        on_frame(w, h, data);
+                        let (zw, zh, zdata) = super::apply_zoom_rgba(w, h, data, super::zoom());
+                        on_frame(zw, zh, zdata);
                     }
                     Ok(gst::FlowSuccess::Ok)
                 })

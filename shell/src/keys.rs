@@ -48,16 +48,62 @@ pub fn touch_activity() {
 
 #[cfg(feature = "native")]
 pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
-    use crate::evdev_lite::{enumerate, EV_KEY, KEY_APPSELECT, KEY_BACK, KEY_HOME, KEY_MENU, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
+    use crate::evdev_lite::{
+        enumerate, ABS_MT_POSITION_Y, ABS_MT_SLOT, ABS_MT_TRACKING_ID, EV_ABS, EV_KEY, EV_SYN,
+        KEY_APPSELECT, KEY_BACK, KEY_HOME, KEY_MENU, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP,
+    };
     touch_activity();
     for mut dev in enumerate() {
         if !(dev.has_key(KEY_VOLUMEUP) || dev.has_key(KEY_VOLUMEDOWN) || dev.has_key(KEY_POWER) || dev.has_key(KEY_HOME) || dev.has_key(KEY_BACK) || dev.has_key(KEY_MENU) || dev.has_key(KEY_APPSELECT)) {
-            // Touchscreen and the rest: only note that the user is there
-            let _ = std::thread::Builder::new().name("touch-watch".into()).spawn(move || loop {
-                if dev.read_events().is_err() {
-                    return;
+            // Touchscreen and the rest: track activity + 3-finger swipe-down screenshot
+            let on_touch = on_key.clone();
+            let _ = std::thread::Builder::new().name("touch-watch".into()).spawn(move || {
+                let mut active = [false; 10];
+                let mut start_y = [-1i32; 10];
+                let mut cur_y = [-1i32; 10];
+                let mut slot = 0usize;
+                let mut fired = false;
+                let mut last_shot_ms = 0u64;
+                loop {
+                    let Ok(events) = dev.read_events() else { return };
+                    touch_activity();
+                    for ev in events {
+                        if ev.kind == EV_ABS {
+                            match ev.code {
+                                ABS_MT_SLOT => slot = (ev.value.max(0) as usize).min(9),
+                                ABS_MT_TRACKING_ID => {
+                                    if ev.value >= 0 {
+                                        active[slot] = true;
+                                        start_y[slot] = -1;
+                                        cur_y[slot] = -1;
+                                    } else {
+                                        active[slot] = false;
+                                        if active.iter().filter(|&&a| a).count() < 3 {
+                                            fired = false;
+                                        }
+                                    }
+                                }
+                                ABS_MT_POSITION_Y => {
+                                    cur_y[slot] = ev.value;
+                                    if start_y[slot] < 0 {
+                                        start_y[slot] = ev.value;
+                                    }
+                                }
+                                _ => {}
+                            }
+                        } else if ev.kind == EV_SYN && ev.code == 0 && !fired {
+                            let down_count = (0..10)
+                                .filter(|&i| active[i] && start_y[i] >= 0 && cur_y[i] - start_y[i] >= 180)
+                                .count();
+                            let now = mono_ms();
+                            if down_count >= 3 && now.saturating_sub(last_shot_ms) >= 1500 {
+                                fired = true;
+                                last_shot_ms = now;
+                                on_touch(Key::Screenshot);
+                            }
+                        }
+                    }
                 }
-                touch_activity();
             });
             continue;
         }
