@@ -236,6 +236,14 @@ mod tests {
         fired
     }
 
+    fn touch_move(s: &mut ThreeFingerSwipe, ys: &[i32], now: u64) -> bool {
+        for (i, &y) in ys.iter().enumerate() {
+            let _ = s.feed(EV_ABS, ABS_MT_SLOT, i as i32, now);
+            let _ = s.feed(EV_ABS, ABS_MT_POSITION_Y, y, now);
+        }
+        s.feed(EV_SYN, 0, 0, now)
+    }
+
     #[test]
     fn three_finger_swipe_triggers_with_cooldown_and_rearms() {
         let mut s = ThreeFingerSwipe::new();
@@ -266,18 +274,18 @@ mod tests {
         // Lift fingers via BTN_TOUCH=0 and try within 1500ms cooldown -> blocked
         assert!(!s.feed(EV_KEY, 330, 0, 2200));
         assert!(!touch_down(&mut s, &[(4, 400), (5, 400), (6, 400)], 2300));
-        assert!(!touch_down(&mut s, &[(4, 650), (5, 650), (6, 650)], 2400));
+        assert!(!touch_move(&mut s, &[650, 650, 650], 2400));
 
         // After BTN_TOUCH=0 reset + cooldown >= 1500ms -> fires again
         assert!(!s.feed(EV_KEY, 330, 0, 4000));
         assert!(!touch_down(&mut s, &[(7, 400), (8, 400), (9, 400)], 4100));
-        assert!(touch_down(&mut s, &[(7, 650), (8, 650), (9, 650)], 4150));
+        assert!(touch_move(&mut s, &[650, 650, 650], 4150));
     }
 
     #[test]
     fn two_fingers_do_not_trigger() {
         let mut s = ThreeFingerSwipe::new();
         assert!(!touch_down(&mut s, &[(1, 300), (2, 300)], 2000));
-        assert!(!touch_down(&mut s, &[(1, 800), (2, 800)], 2100));
+        assert!(!touch_move(&mut s, &[800, 800], 2100));
     }
 }
