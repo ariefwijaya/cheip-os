@@ -36,6 +36,9 @@ known = {
     "51009": "smartfren4g",
     "51028": "smartfren4g",
 }
+if code in known:
+    print(known[code])
+    sys.exit(0)
 mcc, mnc = code[:3], code[3:]
 mnc_alt = mnc.lstrip("0") or mnc
 try:
@@ -51,16 +54,17 @@ try:
                     sys.exit(0)
 except Exception:
     pass
-print(known.get(code, "internet"))
+print("internet")
 PY
 	)
 	[ -n "$apn" ] || return 0
 	if nmcli -t -f NAME con show 2>/dev/null | grep -qx 'Mobile data'; then
 		cur_apn=$(nmcli -g gsm.apn con show 'Mobile data' 2>/dev/null || true)
-		[ "$cur_apn" = "$apn" ] || nmcli con modify 'Mobile data' gsm.apn "$apn" gsm.auto-config yes connection.autoconnect yes >/dev/null 2>&1 || true
+		cur_auto=$(nmcli -g gsm.auto-config con show 'Mobile data' 2>/dev/null || true)
+		[ "$cur_apn" = "$apn" ] && [ "$cur_auto" = no ] || nmcli con modify 'Mobile data' gsm.auto-config no gsm.apn "$apn" ipv4.method auto ipv6.method disabled connection.autoconnect yes >/dev/null 2>&1 || true
 	else
 		echo "$(date '+%F %T') provisioning auto APN '$apn' for $mccmnc -> 'Mobile data'"
-		nmcli con add type gsm ifname '*' con-name 'Mobile data' apn "$apn" gsm.auto-config yes connection.autoconnect yes >/dev/null 2>&1 || true
+		nmcli con add type gsm ifname '*' con-name 'Mobile data' gsm.auto-config no apn "$apn" ipv4.method auto ipv6.method disabled connection.autoconnect yes >/dev/null 2>&1 || true
 	fi
 	last_apn_mccmnc=$mccmnc
 }
