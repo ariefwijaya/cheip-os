@@ -9,6 +9,56 @@
 FLAG=/var/lib/cheip/airplane
 last=
 last_reprobe=0
+last_apn_mccmnc=
+
+ensure_apn() {
+	sim_path=$(mmcli -m any -K 2>/dev/null | sed -n 's/^modem\.generic\.primary-sim-path *: *//p')
+	[ -n "$sim_path" ] && [ "$sim_path" != "--" ] || return 0
+	mccmnc=$(mmcli -i "$sim_path" -K 2>/dev/null | sed -n 's/^sim\.properties\.operator-code *: *//p')
+	[ -n "$mccmnc" ] && [ "$mccmnc" != "--" ] || return 0
+	if [ "$mccmnc" = "$last_apn_mccmnc" ] && nmcli -t -f NAME con show 2>/dev/null | grep -qx 'Mobile data'; then
+		return 0
+	fi
+	apn=$(python3 - "$mccmnc" <<'PY' 2>/dev/null
+import sys, xml.etree.ElementTree as ET
+code = sys.argv[1].strip()
+# Well-known Indonesian defaults + fallback lookup in mobile-broadband-provider-info
+known = {
+    "51010": "internet",
+    "51001": "indosatgprs",
+    "51021": "indosatgprs",
+    "51011": "internet",
+    "51008": "axis",
+    "51089": "3data",
+    "51009": "smartfren4g",
+    "51028": "smartfren4g",
+}
+mcc, mnc = code[:3], code[3:]
+try:
+    tree = ET.parse("/usr/share/mobile-broadband-provider-info/serviceproviders.xml")
+    for prov in tree.findall(".//provider"):
+        for gsm in prov.findall("gsm"):
+            if any(nid.get("mcc") == mcc and nid.get("mnc") == mnc for nid in gsm.findall("network-id")):
+                for a in gsm.findall("apn"):
+                    val = a.get("value", "").strip()
+                    if val:
+                        print(val)
+                        sys.exit(0)
+except Exception:
+    pass
+print(known.get(code, "internet"))
+PY
+	)
+	[ -n "$apn" ] || return 0
+	if nmcli -t -f NAME con show 2>/dev/null | grep -qx 'Mobile data'; then
+		cur_apn=$(nmcli -g gsm.apn con show 'Mobile data' 2>/dev/null || true)
+		[ "$cur_apn" = "$apn" ] || nmcli con modify 'Mobile data' gsm.apn "$apn" gsm.auto-config yes autoconnect no >/dev/null 2>&1 || true
+	else
+		echo "$(date '+%F %T') provisioning auto APN '$apn' for $mccmnc -> 'Mobile data'"
+		nmcli con add type gsm ifname '*' con-name 'Mobile data' apn "$apn" gsm.auto-config yes autoconnect no >/dev/null 2>&1 || true
+	fi
+	last_apn_mccmnc=$mccmnc
+}
 
 has_ipa_net() {
 	[ -e /sys/class/net/rmnet_ipa0 ] || ls -d /sys/class/net/rmnet_data* >/dev/null 2>&1
@@ -187,6 +237,7 @@ while true; do
 					mmcli -m any --set-allowed-modes='2g|3g' --set-preferred-mode='3g' >/dev/null 2>&1 || true
 				fi
 			fi
+			ensure_apn
 		fi
 	fi
 	if [ ! -e "$FLAG" ] && { [ "$state" != registered ] || { ! has_ipa_net && printf '%s\n' "$modes" | grep -q '4g'; }; }; then
