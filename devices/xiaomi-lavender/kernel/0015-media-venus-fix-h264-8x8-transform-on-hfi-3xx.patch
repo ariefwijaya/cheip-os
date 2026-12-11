@@ -1,0 +1,66 @@
+From: Cheip OS <noreply@example.invalid>
+Subject: [PATCH] media: venus: skip HFI_PROPERTY_PARAM_VENC_H264_TRANSFORM_8X8 on HFI < 4xx
+
+On HFI 3xx SoCs such as SDM660 (sdm660_res.hfi_version = HFI_VERSION_3XX),
+venc_set_properties() unconditionally sends
+HFI_PROPERTY_PARAM_VENC_H264_TRANSFORM_8X8. pkt_session_set_property_4xx()
+handles that property, whereas pkt_session_set_property_3xx() / _1x() fall
+through to default: return -EINVAL. Every H.264 encode stream fails inside
+venc_init_session() / vb2 reqbufs (0 buffers allocated, -4 not-negotiated).
+
+Guard HFI_PROPERTY_PARAM_VENC_H264_TRANSFORM_8X8 with IS_V4 || IS_V6 in
+venc_set_properties(), matching HFI_PROPERTY_PARAM_VENC_SESSION_QP_RANGE_V2,
+and return -ENOTSUPP for it in pkt_session_set_property_1x() for symmetry
+with HFI_PROPERTY_PARAM_VENC_HDR10_PQ_SEI.
+
+---
+diff -ruN a/drivers/media/platform/qcom/venus/hfi_cmds.c b/drivers/media/platform/qcom/venus/hfi_cmds.c
+--- a/drivers/media/platform/qcom/venus/hfi_cmds.c	2026-11-17 08:31:19
++++ b/drivers/media/platform/qcom/venus/hfi_cmds.c	2026-12-11 18:10:26
+@@ -1065,6 +1065,7 @@
+ 		break;
+ 	}
+ 	case HFI_PROPERTY_PARAM_VENC_HDR10_PQ_SEI:
++	case HFI_PROPERTY_PARAM_VENC_H264_TRANSFORM_8X8:
+ 		return -ENOTSUPP;
+ 
+ 	/* FOLLOWING PROPERTIES ARE NOT IMPLEMENTED IN CORE YET */
+diff -ruN a/drivers/media/platform/qcom/venus/venc.c b/drivers/media/platform/qcom/venus/venc.c
+--- a/drivers/media/platform/qcom/venus/venc.c	2026-11-17 08:31:19
++++ b/drivers/media/platform/qcom/venus/venc.c	2026-12-11 18:10:26
+@@ -691,7 +691,6 @@
+ 		struct hfi_h264_vui_timing_info info;
+ 		struct hfi_h264_entropy_control entropy;
+ 		struct hfi_h264_db_control deblock;
+-		struct hfi_h264_8x8_transform h264_transform;
+ 
+ 		ptype = HFI_PROPERTY_PARAM_VENC_H264_VUI_TIMING_INFO;
+ 		info.enable = 1;
+@@ -723,15 +722,19 @@
+ 		if (ret)
+ 			return ret;
+ 
+-		ptype = HFI_PROPERTY_PARAM_VENC_H264_TRANSFORM_8X8;
+-		h264_transform.enable_type = 0;
+-		if (ctr->profile.h264 == V4L2_MPEG_VIDEO_H264_PROFILE_HIGH ||
+-		    ctr->profile.h264 == V4L2_MPEG_VIDEO_H264_PROFILE_CONSTRAINED_HIGH)
+-			h264_transform.enable_type = ctr->h264_8x8_transform;
++		if (IS_V4(inst->core) || IS_V6(inst->core)) {
++			struct hfi_h264_8x8_transform h264_transform;
+ 
+-		ret = hfi_session_set_property(inst, ptype, &h264_transform);
+-		if (ret)
+-			return ret;
++			ptype = HFI_PROPERTY_PARAM_VENC_H264_TRANSFORM_8X8;
++			h264_transform.enable_type = 0;
++			if (ctr->profile.h264 == V4L2_MPEG_VIDEO_H264_PROFILE_HIGH ||
++			    ctr->profile.h264 == V4L2_MPEG_VIDEO_H264_PROFILE_CONSTRAINED_HIGH)
++				h264_transform.enable_type = ctr->h264_8x8_transform;
++
++			ret = hfi_session_set_property(inst, ptype, &h264_transform);
++			if (ret)
++				return ret;
++		}
+ 
+ 		if (ctr->layer_bitrate) {
+ 			unsigned int i;
