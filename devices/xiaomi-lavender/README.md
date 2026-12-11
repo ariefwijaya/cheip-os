@@ -2,7 +2,7 @@
 
 Qualcomm Snapdragon 660 (SDM660, Kryo 260 ARMv8.0-A), 4 GB RAM (also sold in 3/6 GB variants), Adreno 512 GPU, 6.3" 1080×2340 IPS LCD, eMMC + microSD, single `boot` partition (no A/B slots). 64-bit (`aarch64`).
 
-Status: `port` — boots into Cheip OS (`linux-postmarketos-qcom-sdm660` `7.2.15-sdm660`, upstream issue [#98](https://github.com/cheipstudio-cmyk/cheip-os/issues/98)).
+Status: `port` — boots into Cheip OS (`linux-postmarketos-qcom-sdm660` `7.2.15-sdm660`, `cheip-device-xiaomi-lavender` `0.1.0-r23`, upstream issue [#98](https://github.com/cheipstudio-cmyk/cheip-os/issues/98)).
 
 > **CPU Note:** Snapdragon 660 Kryo 260 cores are ARMv8.0-A and do not support ARMv8.2-A instructions (`-mcpu=cortex-a55` in `scripts/cross-env.sh` causes `SIGILL`). Use [`build/cross-sysroot-aarch64.sh`](build/cross-sysroot-aarch64.sh) and [`build/cross-shell-aarch64.sh`](build/cross-shell-aarch64.sh) to compile `cheip-shell` for generic `aarch64` with `device-skia`.
 
@@ -10,22 +10,22 @@ Status: `port` — boots into Cheip OS (`linux-postmarketos-qcom-sdm660` `7.2.15
 
 | Subsystem | Status | Notes |
 |---|---|---|
-| **Display & GPU** | Working | `1080×2340` @ 60 Hz, Adreno 512 DRM/KMS (`linuxkms-skia-opengl` with `linuxkms-femtovg` fallback, `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, GPU floor 588 MHz via `60-lavender-gpu.rules`); all 8 CPU cores unlocked (`cpufreq` active, mask `ff`), `~240 MB` RAM used |
-| **Touchscreen** | Working | `nt36672a-ts` (`/dev/input/event3`) delivering live `libinput` events to `cheip-shell` |
+| **Display & GPU** | Working | `1080×2340` @ 60 Hz, Adreno 512 DRM/KMS (`linuxkms-skia-opengl` with `linuxkms-femtovg` fallback, `FD_MESA_DEBUG=inorder`, `SLINT_SCALE_FACTOR=3`, `0014` up to `647 MHz` + GPU floor `588 MHz` via `60-lavender-gpu.rules`); all 8 CPU cores unlocked |
+| **Touchscreen** | Working | `nt36672a-ts` (`/dev/input/event3`) delivering live `libinput` touch + 3-finger screenshot swipe (`EV_ABS` MT Type B) |
 | **USB Networking / SSH** | Working | Cheip OS composite gadget (`172.16.42.1`), USB-only `sshd` (`172.16.42.1:22`, `10-cheip-usb-ssh.conf` + `lavender-usb-ssh.start`) + `http://172.16.42.1/log.txt` |
-| **Storage & Swap** | Working | 48.8G (`df -h`) ext4 rootfs on `userdata` + 2 GB `zram0` (lz4) |
-| **Battery & Charging** | Working | `qcom-battery` + `pm660-charger` reporting level, voltage, current, and USB online state |
+| **Storage & Swap** | Working | `48.8 GB` ext4 rootfs on `userdata` + `4 GB` `zram0` (lz4) |
+| **Battery & Charging** | Working | `qcom-battery` + `pm660-charger` with 80% Smart Charging limit (`lavender-charge-limit` + `62-lavender-charger.rules`); QC 3.0 18W HVDCP not supported in mainline yet |
 | **Wi-Fi (`wlan0`)** | Working | `ath10k_snoc` (`wcn3990`) active with kernel patches `0003`/`0004`, scanning 2.4/5 GHz WPA2/WPA3 networks via `nmcli` |
-| **Bluetooth (`hci0`)** | Working | BlueZ `5.88` powered on, scanning nearby BLE/classic devices |
+| **Bluetooth (`hci0`)** | Working | BlueZ `5.88` powered on (`qca/crbtfw21.tlv` / `crnv21.bin`), UART `hci0` UP RUNNING |
 | **Haptics & Power Key** | Working | `spmi_haptics` (`EVIOCSFF` rumble verified) and `pm8941_pwrkey` (`KEY_POWER` verified) |
 | **Suspend (`s2idle`)** | Working | `echo freeze > /sys/power/state` + RTC wakealarm verified (`success` 0→1, `fail` 0); `cheip-sleep` packaged |
-| **Audio** | Working | ALSA card `0: X7` (`MAX98937` rev `0x43` loudspeaker via `PRI_MI2S_RX` + UCM2 `HiFi` `Speaker`/`Earpiece`/`Mic` + `50-lavender.conf` `asym` default `aplay`/`arecord` verified, plus `lavender-jack` 3.5 mm auto-switch) |
+| **Audio** | Working | ALSA card `0: X7` (`MAX98937` rev `0x43` loudspeaker via `PRI_MI2S_RX` + UCM2 `HiFi` + `50-lavender.conf` + `CHEIP_AUDIO_SINK=alsasink` + `lavender-jack` 3.5 mm auto-switch) |
 | **Flashlight** | Working | `pm660l_flash` `/sys/class/leds/white:flash` + `61-lavender-flash.rules` verified as non-root `cheip` |
-| **GPS** | Working | `cheip-location` QMI LOC over QRTR (`GPS lock: none`, 6 QZSS satellites heard indoors up to `32.1 dB-Hz`) |
-| **Sensors** | Working | `iio-sensor-proxy` active with Polkit access for `wheel`; live accelerometer tilt readings verified via `monitor-sensor` |
-| **CPU Frequency (`cpufreq`)** | Working | True physical scaling (`0010-clk-qcom-sdm660-cpu-osm-cprh.patch` via TZ SCM + Open-Loop CPRh + L2 SAW4 v4.1): Silver `300–1843.2 MHz` (`612–900 mV`) and Gold `300–2208.0 MHz` (`920–940 mV`) under `schedutil` |
-| **Camera (Rear)** | Working | `s5kgm1` rear camera over CAMSS + `libcamera` softISP (`s5kgm1.yaml`/`ov13855.yaml`), neutral `1280×960` portrait capture verified via PyGst `libcamerasrc` |
-| **Modem / Calls / SMS** | Partial | Real USIM slot selection + cold-boot `2G/3G` registration verified (`IND TELKOMSEL`, 0 `ipa_util` crashes via `lavender-modem`); voice calls & SMS not yet live-tested, 4G LTE / mobile data needs mainline IPA v2.6L driver |
+| **GPS** | Working | `cheip-location` QMI LOC over QRTR + XTRA predictions |
+| **Sensors** | Working | `iio-sensor-proxy` active (`accel`, `gyro`, `prox`, `mag`) with Polkit access for `wheel` |
+| **CPU Frequency (`cpufreq`)** | Working | True physical scaling (`0010-clk-qcom-sdm660-cpu-osm-cprh.patch` via TZ SCM + Open-Loop CPRh + L2 SAW4 v4.1): Silver `300–1843.2 MHz` and Gold `300–2208.0 MHz` under `schedutil` / `performance` |
+| **Cameras (Rear & Front)** | Working | `s5kgm1` rear + `ov13855` front over CAMSS + `libcamera` SoftISP (`s5kgm1.yaml`/`ov13855.yaml`); `qcom-venus` HW video codec masked in `shell.env` to software `avdec_h264` |
+| **Modem / Calls / SMS** | Partial | Real USIM slot selection + `rmnet_ipa0` (`0011-net-ipa-sdm660-ipa-v2.6l.patch`), LTE registration (`IND TELKOMSEL`), SMS reception, Auto-APN (`lavender-modem-watch` -> `Mobile data`), and `0012` `q6voice` CS-Voice + `lavender-voice-hold` / ringtone `alsasink` playback verified locally; live 2-way voice call & active LTE cellular data bearer depend on SIM/operator verification |
 
 ## Display Panel Variants
 

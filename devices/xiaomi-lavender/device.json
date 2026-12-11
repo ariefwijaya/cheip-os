@@ -15,6 +15,7 @@
     "storage",
     "battery",
     "charging",
+    "smart-charging",
     "wifi",
     "bluetooth",
     "vibration",
@@ -26,13 +27,15 @@
     "gps",
     "cpufreq",
     "camera",
-    "modem"
+    "modem",
+    "sms"
   ],
   "missing": [
     "calls",
-    "sms",
-    "mobile-data"
+    "mobile-data",
+    "fingerprint",
+    "ir-blaster"
   ],
   "install": "fastboot",
-  "notes": "SDM660 (Snapdragon 660, Kryo 260 ARMv8.0-A), 4 GB RAM, Adreno 512, 1080x2340 LCD (Tianma, Shenchao, or BOE panel variants), eMMC + microSD. Uses linux-postmarketos-qcom-sdm660 (7.2.15-sdm660) with local kernel patches 0001-0010 in devices/xiaomi-lavender/kernel/ (MAX98937 loudspeaker on PRI_MI2S_RX/blsp_i2c6, pm660l_flash rear flash LED, ath10k_snoc WCN3990 Wi-Fi stability fixes, CAMSS + s5kgm1/ov13855 rear cameras, and true SDM660 OSM + Open-Loop CPRh + SAW4 v4.1 CPU frequency & voltage scaling across 300-1843.2 MHz Silver and 300-2208.0 MHz Gold via qcom_scm_io_writel) prepared via build/prepare-kernel.sh, plus generic ARMv8.0-A cross-build of cheip-shell with Skia OpenGL (build/cross-sysroot-aarch64.sh + cross-shell-aarch64.sh; -mcpu=cortex-a55 causes SIGILL on Kryo 260) and mandatory 'fastboot erase dtbo' (Android dtbo fails ufdt overlay check against mainline DTB). Tested live on Global M1901F7G (Shenchao panel): cheip-shell runs on linuxkms-skia-opengl GPU (60 Hz, FD_MESA_DEBUG=inorder, SLINT_SCALE_FACTOR=3, all 8 cores unlocked mask ff under schedutil, ~240 MB RAM used, 5000000.gpu min_freq=588 MHz with 10 ms polling via 60-lavender-gpu.rules), nt36672a-ts touch, USB-only SSH on 172.16.42.1:22 (10-cheip-usb-ssh.conf + lavender-usb-ssh.start), 48.8 GB ext4 userdata rootfs + 2 GB zram, qcom-battery/pm660-charger, Wi-Fi (ath10k_snoc), Bluetooth (BlueZ 5.88), spmi_haptics vibration, MAX98937 rev 0x43 loudspeaker + Earpiece + Mic via UCM2 HiFi + 50-lavender.conf asym default PCM + lavender-jack 3.5 mm auto-switch, pm660l_flash white:flash torch as user cheip, cheip-location GPS (QMI LOC over QRTR), iio-sensor-proxy accelerometer, lavender-rtc PM660 RTC delta persistence across reboots, cheip-sleep s2idle suspend + RTC wake, rear camera (s5kgm1 over CAMSS + libcamera softISP s5kgm1.yaml/ov13855.yaml capturing neutral 1280x960 JPEG), and cold-boot modem SIM slot 2 registration on IND TELKOMSEL via lavender-modem (pre-start real USIM provisioning + gsm|umts lock with 0 ipa_util.c:1089 crashes; voice calls & SMS not yet live-tested, and 4G LTE/mobile data still requires a mainline IPA v2.6L driver)."
+  "notes": "SDM660 (Snapdragon 660, Kryo 260 ARMv8.0-A), 4 GB RAM, Adreno 512, 1080x2340 LCD (Tianma, Shenchao, or BOE panel variants), eMMC + microSD. Uses linux-postmarketos-qcom-sdm660 (7.2.15-sdm660) with kernel patches 0001-0014 in devices/xiaomi-lavender/kernel/ (MAX98937 speaker, pm660l_flash LED, ath10k_snoc WCN3990 fixes, CAMSS + s5kgm1/ov13855/s5k5e8 cameras, SDM660 OSM + CPRh + SAW4 cpufreq 300-1843.2/2208.0 MHz, IPA v2.6L rmnet_ipa0, q6voice CS-Voice, qseecom_mobile, Adreno 512 647 MHz + SMMU IRQ), cheip-device-xiaomi-lavender 0.1.0-r23, generic aarch64 Skia shell build (build/cross-shell-aarch64.sh), and mandatory 'fastboot erase dtbo'. Verified live on Global M1901F7G (Shenchao): 60 Hz Skia OpenGL, Adreno 512 up to 647 MHz, nt36672a-ts touch, 4 GB zram0, pm660-charger 80% Smart Charging (lavender-charge-limit), Wi-Fi, BlueZ 5.88, UCM2 audio + MAX98937 + lavender-jack + alsasink, rear s5kgm1 + front ov13855 cameras (qcom-venus masked to avdec_h264), GPS QMI LOC + XTRA, 4 IIO sensors, LTE registration + SMS + Auto-APN ('Mobile data'), and local q6voice voice-hold / ringtone playback. End-to-end live voice calls and active cellular data bearer depend on SIM/carrier testing; QC 3.0 18W fast charging, fingerprint HAL, and IR blaster are not supported yet."
 }
